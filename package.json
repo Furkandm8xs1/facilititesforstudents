@@ -24,9 +24,9 @@
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
-    "infra:up": "docker compose up -d postgres keycloak",
-    "infra:down": "docker compose stop keycloak postgres",
-    "infra:logs": "docker compose logs -f postgres keycloak"
+    "infra:up": "docker compose up -d postgres zitadel",
+    "infra:down": "docker compose stop zitadel postgres",
+    "infra:logs": "docker compose logs -f postgres zitadel"
   },
   "devDependencies": {
     "concurrently": "10.0.5",

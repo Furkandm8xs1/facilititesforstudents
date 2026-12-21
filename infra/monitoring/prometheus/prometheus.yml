@@ -18,12 +18,11 @@ scrape_configs:
     static_configs:
       - targets: ['postgres-exporter:9187']
 
-  # Keycloak (compose.yaml'da KC_METRICS_ENABLED=true olmalı).
-  # Keycloak 26'da metrikler yönetim portunda (9000) sunulur.
-  - job_name: keycloak
-    metrics_path: /metrics
+  # Zitadel metrikleri
+  - job_name: zitadel
+    metrics_path: /debug/metrics
     static_configs:
-      - targets: ['keycloak:9000']
+      - targets: ['zitadel:8080']
 
   # API mikroservisi: apps/api içine /metrics endpoint'i eklendikten sonra
   # aşağıdaki bloğun yorumunu kaldır (Faz 2).

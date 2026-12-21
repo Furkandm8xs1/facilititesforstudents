@@ -23,30 +23,44 @@ services:
       retries: 10
     restart: unless-stopped
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.7.2
-    command: start-dev --import-realm
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:latest
+    user: '0'
+    command: start-from-init --masterkeyFromEnv --tlsMode disabled
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${POSTGRES_USER:-hizmet}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
-      KC_HEALTH_ENABLED: 'true'
-      KC_METRICS_ENABLED: 'true'
-      KC_HOSTNAME: ${PUBLIC_KEYCLOAK_URL:?PUBLIC_KEYCLOAK_URL must be set in .env}
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?ZITADEL_MASTERKEY must be 32 chars in .env}
+      ZITADEL_EXTERNALDOMAIN: ${ZITADEL_EXTERNAL_DOMAIN:-zitadel.localhost}
+      ZITADEL_EXTERNALPORT: ${ZITADEL_EXTERNAL_PORT:-8080}
+      ZITADEL_EXTERNALSECURE: ${ZITADEL_EXTERNAL_SECURE:-false}
+      ZITADEL_DATABASE_POSTGRES_HOST: postgres
+      ZITADEL_DATABASE_POSTGRES_PORT: '5432'
+      ZITADEL_DATABASE_POSTGRES_DATABASE: zitadel
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: ${POSTGRES_USER:-hizmet}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: ${POSTGRES_USER:-hizmet}
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: Hizmet
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: 'false'
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: ${ZITADEL_ADMIN_USERNAME:-admin@hizmet.localhost}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:-Password1!}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: 'false'
+      ZITADEL_FIRSTINSTANCE_PATPATH: /machinekey/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: portal-admin-service
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Portal Admin Service
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: '2030-01-01T00:00:00Z'
     ports:
       - '0.0.0.0:8080:8080'
     volumes:
-      - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - zitadel_bootstrap:/machinekey
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       default:
         aliases:
-          - keycloak.localhost
+          - zitadel.localhost
     restart: unless-stopped
 
   api:
@@ -57,17 +71,16 @@ services:
       API_PORT: '3001'
       CORS_ORIGIN: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
       DATABASE_URL: postgresql://${POSTGRES_USER:-hizmet}:${POSTGRES_PASSWORD:-hizmet_dev_password}@postgres:5432/${POSTGRES_DB:-hizmet}
-      KEYCLOAK_ISSUER: ${PUBLIC_KEYCLOAK_URL:?PUBLIC_KEYCLOAK_URL must be set in .env}/realms/hizmet
-      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-portal-api}
-      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-portal-admin-service}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-hizmet-local-admin-service-secret}
-      KEYCLOAK_PORTAL_API_CLIENT_UUID: ${KEYCLOAK_PORTAL_API_CLIENT_UUID:-844594e4-a183-46a3-80a7-97fdb6236d20}
+      ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
+      ZITADEL_PROJECT_ID: ${ZITADEL_PROJECT_ID:?ZITADEL_PROJECT_ID must be set in .env}
+      ZITADEL_AUDIENCE: ${ZITADEL_AUDIENCE:-${ZITADEL_PROJECT_ID}}
+      ZITADEL_ADMIN_TOKEN: ${ZITADEL_ADMIN_TOKEN:?ZITADEL_ADMIN_TOKEN must be set in .env}
     ports:
       - '127.0.0.1:3001:3001'
     depends_on:
       postgres:
         condition: service_healthy
-      keycloak:
+      zitadel:
         condition: service_started
     healthcheck:
       test:
@@ -91,9 +104,10 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
       AUTH_TRUST_HOST: 'true'
       AUTH_URL: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
-      AUTH_KEYCLOAK_ID: ${AUTH_KEYCLOAK_ID:-portal-web}
-      AUTH_KEYCLOAK_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:-hizmet-local-web-secret}
-      AUTH_KEYCLOAK_ISSUER: ${PUBLIC_KEYCLOAK_URL:?PUBLIC_KEYCLOAK_URL must be set in .env}/realms/hizmet
+      AUTH_ZITADEL_ID: ${AUTH_ZITADEL_ID:?AUTH_ZITADEL_ID must be set in .env}
+      AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:-}
+      AUTH_ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
+      AUTH_ZITADEL_PROJECT_ID: ${ZITADEL_PROJECT_ID:?ZITADEL_PROJECT_ID must be set in .env}
       API_BASE_URL: http://api:3001/api/v1
       HOSTNAME: 0.0.0.0
       PORT: '3000'
@@ -102,7 +116,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-      keycloak:
+      zitadel:
         condition: service_started
     healthcheck:
       test:
@@ -120,3 +134,4 @@ services:
 
 volumes:
   postgres_data:
+  zitadel_bootstrap:
