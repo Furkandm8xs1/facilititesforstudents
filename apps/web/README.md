@@ -6,8 +6,8 @@ role-aware routing, and calls the NestJS API from server-side code.
 
 ## Responsibilities
 
-- Redirect unauthenticated users to Keycloak through NextAuth.
-- Refresh expired Keycloak access tokens on the server.
+- Redirect unauthenticated users to Zitadel through Auth.js.
+- Refresh expired Zitadel access tokens on the server.
 - Expose only recognized application roles to pages and server actions.
 - Render authenticated server components with fresh API data.
 - Submit mutations through server actions rather than exposing API tokens to
@@ -19,7 +19,7 @@ role-aware routing, and calls the NestJS API from server-side code.
 
 | Route                     | Access                                  | Purpose                                                  |
 | ------------------------- | --------------------------------------- | -------------------------------------------------------- |
-| `/login`                  | Public                                  | Starts Keycloak login                                    |
+| `/login`                  | Public                                  | Starts Zitadel login                                     |
 | `/`                       | Authenticated                           | Portal home, service links, identity, and shared balance |
 | `/admin/users/new`        | `platform_admin`                        | Create users and assign roles                            |
 | `/wallet`                 | Authenticated                           | View the caller's balance and ledger                     |
@@ -32,14 +32,15 @@ role-aware routing, and calls the NestJS API from server-side code.
 
 ## Configuration
 
-| Variable               | Meaning                                                     |
-| ---------------------- | ----------------------------------------------------------- |
-| `AUTH_SECRET`          | Encrypts/signs the NextAuth session JWT                     |
-| `AUTH_TRUST_HOST`      | Allows the configured local host during development         |
-| `AUTH_KEYCLOAK_ID`     | Keycloak client ID for the web application                  |
-| `AUTH_KEYCLOAK_SECRET` | Keycloak web client secret                                  |
-| `AUTH_KEYCLOAK_ISSUER` | Keycloak realm issuer                                       |
-| `API_BASE_URL`         | Server-side base URL of the NestJS API, including `/api/v1` |
+| Variable                  | Meaning                                                     |
+| ------------------------- | ----------------------------------------------------------- |
+| `AUTH_SECRET`             | Encrypts/signs the NextAuth session JWT                     |
+| `AUTH_TRUST_HOST`         | Allows the configured local host during development         |
+| `AUTH_ZITADEL_ID`         | Zitadel OIDC client ID for the web application              |
+| `AUTH_ZITADEL_SECRET`     | Zitadel web client secret (optional for pure PKCE)          |
+| `AUTH_ZITADEL_ISSUER`     | Zitadel issuer URL (`http://zitadel.localhost:8080`)        |
+| `AUTH_ZITADEL_PROJECT_ID` | Zitadel project ID for audience scope and role extraction   |
+| `API_BASE_URL`            | Server-side base URL of the NestJS API, including `/api/v1` |
 
 Use [`.env.example`](./.env.example) as a template. The API token must remain on
 the server; do not pass it to client component props.

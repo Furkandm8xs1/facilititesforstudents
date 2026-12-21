@@ -11,7 +11,7 @@ NestJS. It contains:
 - canteen catalog/order/product helpers;
 - common error-response normalization.
 
-All requests use `process.env.API_BASE_URL`, attach the Keycloak access token as
+All requests use `process.env.API_BASE_URL`, attach the Zitadel access token as
 a Bearer token, and use `cache: 'no-store'` for current operational data.
 
 ### Read helper behavior

@@ -1,7 +1,7 @@
 # Database Documentation
 
-The application uses a single PostgreSQL database named `hizmet` (Keycloak uses
-its own `keycloak` database on the same server). Every business area lives in
+The application uses a single PostgreSQL database named `hizmet` (Zitadel uses
+its own `zitadel` database on the same server). Every business area lives in
 its own schema. The schema is defined only by the ordered migrations in
 [`apps/api/migrations`](../../apps/api/migrations/README.md).
 
@@ -26,7 +26,7 @@ that each own their own tables.
 erDiagram
     USER_PROFILE ||--|| ACCOUNT : "owns wallet"
     ACCOUNT ||--o{ LEDGER_ENTRY : "journal"
-    USER_PROFILE ||--o{ USER_SERVICE_ASSIGNMENT : "has roles"
+    USER_PROFILE ||--o{ USER_SERVICE_ASSIGNMENT : "reserved (unused)"
     SERVICE_UNIT ||--o{ USER_SERVICE_ASSIGNMENT : "has staff"
 
     SERVICE_UNIT ||--o| STORE : "canteen settings"

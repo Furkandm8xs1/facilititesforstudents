@@ -32,11 +32,11 @@ api container (NestJS :3001)
    v
 postgres container (PostgreSQL :5432)
    ^
-   | jdbc:postgresql://postgres:5432/keycloak
+   | postgresql://postgres:5432/zitadel
    |
-keycloak container (Keycloak :8080)
+zitadel container (Zitadel :8080)
    ^
-   | http://keycloak.localhost:8080
+   | http://zitadel.localhost:8080
    |
 Host browser and application containers
 ```
@@ -47,8 +47,8 @@ There are four long-running containers:
 | --------------- | ------------------------------------------------------ |
 | `web`           | Render the UI, maintain Auth.js sessions, call the API |
 | `api`           | Enforce authorization and execute business rules       |
-| `keycloak`      | Authenticate users and issue OpenID Connect tokens     |
-| `postgres`      | Persist application and Keycloak data                  |
+| `zitadel`       | Authenticate users and issue OpenID Connect tokens     |
+| `postgres`      | Persist application and Zitadel data                   |
 
 ## Suggested reading order
 

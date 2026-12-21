@@ -19,6 +19,8 @@ in `public.schema_migration`.
 | [`009_laundry_run_timing.sql`](./009_laundry_run_timing.sql)               | Adds the fixed 150-second machine duration, expected finish time, and immutable timing snapshots                                                          |
 | [`010_laundry_fixed_duration.sql`](./010_laundry_fixed_duration.sql)       | Enforces the 150-second duration at the database boundary                                                                                                 |
 | [`011_laundry_run_duration.sql`](./011_laundry_run_duration.sql)           | Changes every machine run to 2 hours 30 minutes and recalculates existing expected finish times                                                           |
+| [`012_provider_agnostic_subject.sql`](./012_provider_agnostic_subject.sql) | Widens `core.user_profile.keycloak_subject` from `uuid` to `text` so non-UUID OIDC subjects (Zitadel IDs) are supported                                   |
+| [`013_rename_subject_column.sql`](./013_rename_subject_column.sql)         | Renames `core.user_profile.keycloak_subject` to `auth_subject`                                                                                            |
 
 The fourth migration describes the original order design. The fifth migration
 is intentionally separate because migration history must show how an existing
@@ -46,7 +48,7 @@ The runner:
 
 1. Never edit a migration that may already be applied outside your local
    database.
-2. Create the next zero-padded filename, for example `006_feature_name.sql`.
+2. Create the next zero-padded filename, for example `014_feature_name.sql`.
 3. Make the migration safe for current production data, not only an empty
    database.
 4. Add constraints and indexes alongside the new data model.

@@ -426,7 +426,7 @@ Next.js runs as the non-root user on internal port 3000. The JSON form of
 ## Runtime environment versus build environment
 
 The web image does not copy `.env` into the image. Compose injects Auth.js,
-Keycloak, API, hostname, and port values when the container starts.
+Zitadel, API, hostname, and port values when the container starts.
 
 Server-only variables such as `API_BASE_URL` are read by Next.js on the server.
 Variables prefixed with `NEXT_PUBLIC_` would be embedded into browser bundles

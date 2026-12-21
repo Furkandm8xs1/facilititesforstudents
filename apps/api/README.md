@@ -20,7 +20,7 @@ their business rules today.
 
 | Path                                                        | Purpose                                                      |
 | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| [`src/auth/`](./src/auth/README.md)                         | Keycloak JWT verification and role guards                    |
+| [`src/auth/`](./src/auth/README.md)                         | Zitadel JWT verification and role guards                     |
 | [`src/database/`](./src/database/README.md)                 | PostgreSQL pool and transaction helper                       |
 | [`src/health/`](./src/health/)                              | Public health endpoint                                       |
 | [`src/modules/core/`](./src/modules/core/README.md)         | Application profiles and administrator user creation         |
@@ -34,16 +34,15 @@ their business rules today.
 
 The API reads `.env.local` first and `.env` second.
 
-| Variable                          | Meaning                                                |
-| --------------------------------- | ------------------------------------------------------ |
-| `API_PORT`                        | HTTP port, default `3001`                              |
-| `CORS_ORIGIN`                     | Allowed web origin                                     |
-| `DATABASE_URL`                    | PostgreSQL connection string                           |
-| `KEYCLOAK_ISSUER`                 | Expected token issuer and JWKS base URL                |
-| `KEYCLOAK_AUDIENCE`               | Required access-token audience, normally `portal-api`  |
-| `KEYCLOAK_ADMIN_CLIENT_ID`        | Service account used for user provisioning             |
-| `KEYCLOAK_ADMIN_CLIENT_SECRET`    | Secret for the provisioning service account            |
-| `KEYCLOAK_PORTAL_API_CLIENT_UUID` | Internal Keycloak UUID used for client-role assignment |
+| Variable              | Meaning                                                 |
+| --------------------- | ------------------------------------------------------- |
+| `API_PORT`            | HTTP port, default `3001`                               |
+| `CORS_ORIGIN`         | Allowed web origin                                      |
+| `DATABASE_URL`        | PostgreSQL connection string                            |
+| `ZITADEL_ISSUER`      | Expected token issuer and JWKS base URL                 |
+| `ZITADEL_PROJECT_ID`  | Zitadel project ID used for project role claims         |
+| `ZITADEL_AUDIENCE`    | Required access-token audience (defaults to project ID) |
+| `ZITADEL_ADMIN_TOKEN` | Machine user PAT used for user/role administration      |
 
 Use [`.env.example`](./.env.example) as the local template. Do not commit real
 secrets.
@@ -66,7 +65,7 @@ For a protected request, NestJS processes the request in this order:
 
 1. `JwtAuthGuard` extracts and verifies the Bearer token.
 2. The verified identity is attached to `request.user`.
-3. `RolesGuard` checks required realm/client roles.
+3. `RolesGuard` checks required project roles.
 4. A controller selects the use case and passes raw input to a service.
 5. An input parser normalizes and validates untrusted values.
 6. The service calls a repository and translates domain errors into HTTP
