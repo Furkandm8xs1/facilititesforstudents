@@ -22,8 +22,12 @@ describe('authUserFromZitadelClaims', () => {
     expect(user).toEqual({
       subject: '278419283746519283',
       preferredUsername: '+905551112233',
-      realmRoles: ['portal_user', 'platform_admin'],
-      clientRoles: ['canteen_operator', 'wallet_cashier'],
+      roles: [
+        'portal_user',
+        'platform_admin',
+        'canteen_operator',
+        'wallet_cashier',
+      ],
     });
   });
 
@@ -42,8 +46,7 @@ describe('authUserFromZitadelClaims', () => {
       '987654321',
     );
 
-    expect(user.realmRoles).toEqual(['portal_user']);
-    expect(user.clientRoles).toEqual(['laundry_manager']);
+    expect(user.roles).toEqual(['portal_user', 'laundry_manager']);
   });
 
   it('throws when sub claim is missing or blank', () => {

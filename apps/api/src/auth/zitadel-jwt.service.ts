@@ -8,7 +8,6 @@ import { TokenVerifier } from './token-verifier';
 type RemoteJwkSet = ReturnType<typeof createRemoteJWKSet>;
 
 const ZITADEL_ROLES_CLAIM = 'urn:zitadel:iam:org:project:roles';
-const REALM_LIKE_ROLES = new Set(['portal_user', 'platform_admin']);
 
 function readZitadelRoleMap(value: unknown): string[] {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -37,7 +36,7 @@ export function authUserFromZitadelClaims(
     ? `urn:zitadel:iam:org:project:${projectId}:roles`
     : undefined;
 
-  const allRoles = [
+  const roles = [
     ...new Set([
       ...readZitadelRoleMap(claims[ZITADEL_ROLES_CLAIM]),
       ...(projectSpecificClaim
@@ -46,17 +45,13 @@ export function authUserFromZitadelClaims(
     ]),
   ];
 
-  const realmRoles = allRoles.filter((role) => REALM_LIKE_ROLES.has(role));
-  const clientRoles = allRoles.filter((role) => !REALM_LIKE_ROLES.has(role));
-
   return {
     subject: claims.sub,
     preferredUsername:
       typeof claims.preferred_username === 'string'
         ? claims.preferred_username
         : undefined,
-    realmRoles,
-    clientRoles,
+    roles,
   };
 }
 

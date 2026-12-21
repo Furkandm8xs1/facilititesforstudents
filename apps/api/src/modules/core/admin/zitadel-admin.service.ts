@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import type { AppRole } from '../../../auth/app-role';
 import {
   ASSIGNABLE_USER_ROLES,
   type AssignableUserRole,
@@ -54,13 +55,6 @@ interface ZitadelSearchGrantsResponse {
 
 const managedRoles = new Set<string>(['portal_user', ...ASSIGNABLE_USER_ROLES]);
 
-export class ZitadelAdminError extends IdentityProviderError {
-  constructor(status: number, message: string) {
-    super(status, message);
-    this.name = 'ZitadelAdminError';
-  }
-}
-
 @Injectable()
 export class ZitadelAdminService extends IdentityAdminProvider {
   private readonly logger = new Logger(ZitadelAdminService.name);
@@ -95,13 +89,9 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     }
   }
 
-  async createUser(
-    input: CreateUserInput,
-    realmRoles: string[],
-    clientRoles: AssignableUserRole[],
-  ): Promise<string> {
+  async createUser(input: CreateUserInput, roles: AppRole[]): Promise<string> {
     const phoneDigits = input.phoneE164.replace(/[^0-9]/g, '');
-    const roleKeys = [...new Set([...realmRoles, ...clientRoles])];
+    const roleKeys = [...new Set<string>(roles)];
     let userId: string | undefined;
 
     try {
@@ -130,7 +120,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
       });
 
       if (response.status === 409) {
-        throw new ZitadelAdminError(
+        throw new IdentityProviderError(
           409,
           'Bu telefon numarasıyla bir hesap zaten var.',
         );
@@ -143,7 +133,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
       const body = (await response.json()) as { userId?: string };
 
       if (!body.userId) {
-        throw new ZitadelAdminError(
+        throw new IdentityProviderError(
           502,
           'Zitadel yeni kullanıcı kimliğini döndürmedi.',
         );
@@ -234,7 +224,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     );
 
     if (userResponse.status === 404) {
-      throw new ZitadelAdminError(
+      throw new IdentityProviderError(
         404,
         'Kullanıcı Zitadel üzerinde bulunamadı.',
       );
@@ -251,7 +241,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     const user = userPayload.user;
 
     if (!user) {
-      throw new ZitadelAdminError(
+      throw new IdentityProviderError(
         404,
         'Kullanıcı Zitadel üzerinde bulunamadı.',
       );
@@ -377,7 +367,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
   private async responseError(
     response: Response,
     fallbackMessage: string,
-  ): Promise<ZitadelAdminError> {
+  ): Promise<IdentityProviderError> {
     let detail = '';
 
     try {
@@ -390,7 +380,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
       // ignore non-JSON error bodies
     }
 
-    return new ZitadelAdminError(
+    return new IdentityProviderError(
       response.status,
       detail ? `${fallbackMessage} (${detail})` : fallbackMessage,
     );

@@ -40,8 +40,7 @@ describe('UserProvisioningService', () => {
 
     expect(identityProvider.createUser).toHaveBeenCalledWith(
       expect.objectContaining({ phoneE164: '+905550000000' }),
-      ['portal_user', 'platform_admin'],
-      input.roles,
+      ['portal_user', ...input.roles],
     );
     expect(userProfiles.create).toHaveBeenCalledWith(
       '278419283746519283',

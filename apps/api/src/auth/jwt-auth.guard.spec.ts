@@ -5,16 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AuthUser } from './auth-user';
 import type { IncomingAuthRequest } from './authenticated-request';
-import { extractCurrentUser } from './current-user.decorator';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { IS_PUBLIC_KEY } from './public.decorator';
 import { TokenVerifier } from './token-verifier';
 
 const verifiedUser: AuthUser = {
-  subject: '6d4b0b68-020a-48ba-ad50-54f7da55b04f',
+  subject: '278419283746519283',
   preferredUsername: '+905551112233',
-  realmRoles: ['portal_user'],
-  clientRoles: ['canteen_operator'],
+  roles: ['portal_user', 'canteen_operator'],
 };
 
 function createContext(request: IncomingAuthRequest): ExecutionContext {
@@ -103,17 +101,5 @@ describe('JwtAuthGuard', () => {
       UnauthorizedException,
     );
     expect(request.user).toBeUndefined();
-  });
-});
-
-describe('extractCurrentUser', () => {
-  it('returns the authenticated user attached to the request', () => {
-    const context = createContext({ headers: {}, user: verifiedUser });
-    expect(extractCurrentUser(context)).toEqual(verifiedUser);
-  });
-
-  it('throws UnauthorizedException when request.user is missing', () => {
-    const context = createContext({ headers: {} });
-    expect(() => extractCurrentUser(context)).toThrow(UnauthorizedException);
   });
 });

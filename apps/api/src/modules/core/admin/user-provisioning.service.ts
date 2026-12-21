@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 
+import type { AppRole } from '../../../auth/app-role';
 import { UserProfileRepository } from '../user-profile.repository';
 import { parseCreateUserInput } from './create-user.input';
 import {
@@ -33,18 +34,11 @@ export class UserProvisioningService {
 
   async create(rawInput: unknown) {
     const input = parseCreateUserInput(rawInput);
-    const realmRoles = [
-      'portal_user',
-      ...(input.roles.includes('platform_admin') ? ['platform_admin'] : []),
-    ];
+    const roles: AppRole[] = ['portal_user', ...input.roles];
     let authSubject: string;
 
     try {
-      authSubject = await this.identityProvider.createUser(
-        input,
-        realmRoles,
-        input.roles,
-      );
+      authSubject = await this.identityProvider.createUser(input, roles);
     } catch (error) {
       if (error instanceof IdentityProviderError && error.status === 409) {
         throw new ConflictException(error.message);
@@ -63,9 +57,7 @@ export class UserProvisioningService {
       const profile = await this.userProfiles.create(authSubject, input);
       return {
         profile,
-        roles: realmRoles.concat(
-          input.roles.filter((role) => role !== 'platform_admin'),
-        ),
+        roles,
         mustChangePassword: true,
       };
     } catch (error) {

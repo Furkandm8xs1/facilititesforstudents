@@ -47,7 +47,7 @@ export class RolesGuard implements CanActivate {
       );
     }
 
-    const assignedRoles = new Set([...user.realmRoles, ...user.clientRoles]);
+    const assignedRoles = new Set(user.roles);
 
     const hasEveryRequiredRole =
       !requiredRoles?.length ||

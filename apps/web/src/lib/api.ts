@@ -2,8 +2,7 @@ export interface CurrentUserResponse {
   identity: {
     subject: string;
     preferredUsername?: string;
-    realmRoles: string[];
-    clientRoles: string[];
+    roles: string[];
   };
   profile: {
     id: string;

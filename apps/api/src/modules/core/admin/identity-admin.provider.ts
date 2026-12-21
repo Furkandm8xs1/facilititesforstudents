@@ -1,3 +1,4 @@
+import type { AppRole } from '../../../auth/app-role';
 import type { AssignableUserRole, CreateUserInput } from './create-user.input';
 
 export interface IdentityUserDetails {
@@ -23,8 +24,7 @@ export class IdentityProviderError extends Error {
 export abstract class IdentityAdminProvider {
   abstract createUser(
     input: CreateUserInput,
-    realmRoles: string[],
-    clientRoles: AssignableUserRole[],
+    roles: AppRole[],
   ): Promise<string>;
 
   abstract deleteUser(userId: string): Promise<void>;

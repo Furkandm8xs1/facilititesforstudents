@@ -19,14 +19,10 @@ function contextWithUser(user?: AuthUser): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-function contextWithRoles(
-  realmRoles: string[],
-  clientRoles: string[] = [],
-): ExecutionContext {
+function contextWithRoles(roles: string[]): ExecutionContext {
   return contextWithUser({
     subject: 'user-id',
-    realmRoles,
-    clientRoles,
+    roles,
   });
 }
 
@@ -77,11 +73,11 @@ describe('RolesGuard', () => {
     );
   });
 
-  it('accepts a user with any one of the alternative roles from clientRoles', () => {
+  it('accepts a user with any one of the alternative roles', () => {
     const guard = guardWith({ any: ['canteen_manager', 'canteen_operator'] });
 
     expect(
-      guard.canActivate(contextWithRoles(['portal_user'], ['canteen_manager'])),
+      guard.canActivate(contextWithRoles(['portal_user', 'canteen_manager'])),
     ).toBe(true);
   });
 
@@ -100,12 +96,10 @@ describe('RolesGuard', () => {
     });
 
     expect(() =>
-      guard.canActivate(
-        contextWithRoles(['portal_user'], ['canteen_operator']),
-      ),
+      guard.canActivate(contextWithRoles(['portal_user', 'canteen_operator'])),
     ).toThrow(ForbiddenException);
     expect(
-      guard.canActivate(contextWithRoles(['portal_user'], ['canteen_manager'])),
+      guard.canActivate(contextWithRoles(['portal_user', 'canteen_manager'])),
     ).toBe(true);
   });
 });

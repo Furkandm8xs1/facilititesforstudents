@@ -2,10 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { IdentityProviderError } from './identity-admin.provider';
-import {
-  ZitadelAdminError,
-  ZitadelAdminService,
-} from './zitadel-admin.service';
+import { ZitadelAdminService } from './zitadel-admin.service';
 
 function createConfig(overrides: Record<string, string | undefined> = {}) {
   const values: Record<string, string | undefined> = {
@@ -47,8 +44,7 @@ describe('ZitadelAdminService', () => {
         temporaryPassword: 'TempPassword1!',
         roles: ['canteen_operator'],
       },
-      ['portal_user'],
-      ['canteen_operator'],
+      ['portal_user', 'canteen_operator'],
     );
 
     expect(userId).toBe('278419283746519283');
@@ -79,10 +75,9 @@ describe('ZitadelAdminService', () => {
           temporaryPassword: 'TempPassword1!',
           roles: ['wallet_cashier'],
         },
-        ['portal_user'],
-        ['wallet_cashier'],
+        ['portal_user', 'wallet_cashier'],
       ),
-    ).rejects.toBeInstanceOf(ZitadelAdminError);
+    ).rejects.toBeInstanceOf(IdentityProviderError);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[2]?.[0]).toBe(
@@ -108,7 +103,6 @@ describe('ZitadelAdminService', () => {
           roles: [],
         },
         ['portal_user'],
-        [],
       ),
     ).rejects.toMatchObject({
       status: 409,
