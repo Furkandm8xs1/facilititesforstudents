@@ -140,7 +140,7 @@ export class WalletRepository {
   ): Promise<WalletAccountView | null> {
     const result = await this.postgres.query<AccountRow>(
       `${this.accountSelect()}
-      WHERE profile.keycloak_subject = $1`,
+      WHERE profile.auth_subject = $1`,
       [subject],
     );
 
@@ -541,7 +541,7 @@ export class WalletRepository {
     const result = await client.query<ProfileRow>(
       `SELECT id
       FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 

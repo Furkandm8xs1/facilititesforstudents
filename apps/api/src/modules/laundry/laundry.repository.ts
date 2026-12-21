@@ -119,7 +119,7 @@ export class LaundryRepository {
 
   async getMyLoads(subject: string) {
     const profile = await this.postgres.query<{ id: string }>(
-      `SELECT id FROM core.user_profile WHERE keycloak_subject = $1`,
+      `SELECT id FROM core.user_profile WHERE auth_subject = $1`,
       [subject],
     );
     if (!profile.rows[0]) {
@@ -542,7 +542,7 @@ export class LaundryRepository {
   private async findActor(client: PoolClient, subject: string) {
     const result = await client.query<ActorRow>(
       `SELECT id FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
     if (!result.rows[0]) {
