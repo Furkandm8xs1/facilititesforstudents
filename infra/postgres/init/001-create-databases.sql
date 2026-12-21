@@ -1,4 +1,4 @@
-CREATE DATABASE keycloak;
+CREATE DATABASE zitadel;
 
 \connect hizmet
 

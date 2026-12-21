@@ -447,7 +447,7 @@ export class CanteenRepository {
     const result = await client.query<ActorRow>(
       `SELECT id
       FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 

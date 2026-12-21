@@ -9,7 +9,7 @@ export class MeController {
 
   @Get()
   async getCurrentUser(@Req() request: AuthenticatedRequest) {
-    const profile = await this.userProfiles.findByKeycloakSubject(
+    const profile = await this.userProfiles.findByAuthSubject(
       request.user.subject,
     );
 

@@ -2,8 +2,7 @@ export interface CurrentUserResponse {
   identity: {
     subject: string;
     preferredUsername?: string;
-    realmRoles: string[];
-    clientRoles: string[];
+    roles: string[];
   };
   profile: {
     id: string;
@@ -30,7 +29,7 @@ export interface CreateUserResult {
 
 export interface AdminUser {
   id: string;
-  keycloakSubject: string;
+  authSubject: string;
   phoneE164: string;
   firstName: string;
   lastName: string;

@@ -322,7 +322,7 @@ export class CanteenOrderRepository {
   async listCustomerOrders(subject: string): Promise<CanteenOrderView[]> {
     const profile = await this.postgres.query<{ id: string }>(
       `SELECT id FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 
@@ -514,7 +514,7 @@ export class CanteenOrderRepository {
         account.available_minor::text
       FROM core.user_profile AS profile
       JOIN wallet.account AS account ON account.user_profile_id = profile.id
-      WHERE profile.keycloak_subject = $1
+      WHERE profile.auth_subject = $1
         AND profile.status = 'ACTIVE'
       FOR UPDATE OF account`,
       [subject],
@@ -526,7 +526,7 @@ export class CanteenOrderRepository {
   private async findActor(client: PoolClient, subject: string) {
     const result = await client.query<{ id: string }>(
       `SELECT id FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 
@@ -540,7 +540,7 @@ export class CanteenOrderRepository {
   private async findCustomerProfile(client: PoolClient, subject: string) {
     const result = await client.query<{ id: string }>(
       `SELECT id FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 

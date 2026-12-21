@@ -12,15 +12,15 @@ The complete application runs as four Docker containers. You do not need to run
 | ---------- | ----------------------- | ------------------- | ------------------------------------- |
 | Web portal | Next.js 16 and React 19 | `hizmet-web-1`      | `http://localhost:3000`               |
 | API        | NestJS 11               | `hizmet-api-1`      | `http://localhost:3001/api/v1/health` |
-| Identity   | Keycloak 26             | `hizmet-keycloak-1` | `http://keycloak.localhost:8080`      |
+| Identity   | Zitadel 4 (Go / OIDC)   | `hizmet-zitadel-1`  | `http://zitadel.localhost:8080`       |
 | Database   | PostgreSQL 18           | `hizmet-postgres-1` | `127.0.0.1:55432`                     |
 
-The browser talks to the Next.js web container and Keycloak. The Next.js server
-calls the NestJS API over the private Docker network. The API and Keycloak both
+The browser talks to the Next.js web container and Zitadel. The Next.js server
+calls the NestJS API over the private Docker network. The API and Zitadel both
 store their data in PostgreSQL. Application and identity data survive container
 replacement because PostgreSQL uses the named volume `hizmet_postgres_data`.
 
-For architecture decisions, see [docs/architecture.md](docs/architecture.md).
+For initial architecture notes (archived), see [docs/_archive/architecture.md](docs/_archive/architecture.md).
 For a detailed Docker tutorial, start with
 [docs/docker/README.md](docs/docker/README.md).
 
@@ -72,12 +72,12 @@ Check the result:
 
 ```bash
 docker compose ps
-docker compose logs --tail=100 web api keycloak postgres
+docker compose logs --tail=100 web api zitadel postgres
 ```
 
 Open `http://localhost:3000`. An unauthenticated request is redirected to the
-portal login page, and the login action redirects to Keycloak at
-`http://keycloak.localhost:8080`.
+portal login page, and the login action redirects to Zitadel at
+`http://zitadel.localhost:8080`.
 
 ## Everyday commands
 
@@ -102,7 +102,7 @@ docker compose down
 ```
 
 Do not run `docker compose down -v` unless you intentionally want to delete the
-PostgreSQL volume and all application and Keycloak data.
+PostgreSQL volume and all application and Zitadel data.
 
 ## Rebuilding after a code change
 
@@ -130,8 +130,8 @@ PostgreSQL stores both databases in `hizmet_postgres_data`:
 
 - `hizmet` contains profiles, wallets, ledger entries, products, stock, and
   orders.
-- `keycloak` contains users, credentials, roles, clients, and sessions managed
-  by Keycloak.
+- `zitadel` contains users, credentials, roles, projects, applications, and
+  sessions managed by Zitadel.
 
 Stopping, restarting, or replacing a container does not delete this named
 volume. Back up PostgreSQL before database upgrades or destructive maintenance.
@@ -140,7 +140,7 @@ and troubleshooting commands.
 
 ## Product capabilities
 
-- Keycloak owns authentication, password changes, and role claims.
+- Zitadel owns authentication, password changes, and role claims.
 - Platform administrators can create users and assign service roles.
 - Each user receives a shared TRY wallet automatically.
 - Wallet cashiers can deposit whole-TRY cash amounts and reverse an incorrect
@@ -153,9 +153,10 @@ and troubleshooting commands.
 
 ## Further documentation
 
+- [Zitadel setup guide](docs/auth-zitadel-setup.md)
 - [Docker learning guide](docs/docker/README.md)
-- [System architecture](docs/architecture.md)
-- [Professional GitHub workflow](docs/github-professional-workflow.md)
+- [System architecture (archived draft)](docs/_archive/architecture.md)
+- [Professional GitHub workflow (archived note)](docs/_archive/github-professional-workflow.md)
 - [Application map](apps/README.md)
 - [API guide](apps/api/README.md)
 - [Web guide](apps/web/README.md)

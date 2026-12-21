@@ -28,7 +28,7 @@ export function UserRoleEditor({
     updateUserRolesAction,
     initialState,
   );
-  const isCurrentUser = user.keycloakSubject === currentUserSubject;
+  const isCurrentUser = user.authSubject === currentUserSubject;
   const assignedRoleCount = user.roles.filter(
     (role) => role !== 'portal_user',
   ).length;

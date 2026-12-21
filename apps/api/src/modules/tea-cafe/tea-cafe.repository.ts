@@ -140,7 +140,7 @@ export class TeaCafeRepository {
     const result = await client.query<{ id: string; name: string }>(
       `SELECT id, concat_ws(' ', first_name, last_name) AS name
       FROM core.user_profile
-      WHERE keycloak_subject = $1 AND status = 'ACTIVE'`,
+      WHERE auth_subject = $1 AND status = 'ACTIVE'`,
       [subject],
     );
 

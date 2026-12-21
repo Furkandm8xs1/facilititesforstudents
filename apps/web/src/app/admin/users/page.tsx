@@ -70,7 +70,7 @@ export default async function UsersPage() {
 
       {users === null ? (
         <p className="empty-state">
-          Kullanıcı listesine ulaşılamadı. API ve Keycloak hizmetlerini kontrol
+          Kullanıcı listesine ulaşılamadı. API ve Zitadel hizmetlerini kontrol
           edip tekrar deneyin.
         </p>
       ) : users.length === 0 ? (

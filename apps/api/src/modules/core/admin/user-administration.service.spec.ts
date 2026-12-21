@@ -6,14 +6,14 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  KeycloakAdminError,
-  type KeycloakAdminService,
-  type KeycloakUserAdministrationDetails,
-} from './keycloak-admin.service';
+  type IdentityAdminProvider,
+  IdentityProviderError,
+  type IdentityUserDetails,
+} from './identity-admin.provider';
 import { UserAdministrationService } from './user-administration.service';
 
-const keycloakUser: KeycloakUserAdministrationDetails = {
-  id: 'bd8b50a3-b7bd-41cb-bfdd-0d1ea4d685b2',
+const identityUser: IdentityUserDetails = {
+  id: '278419283746519283',
   username: '+905416947430',
   firstName: 'Yunus Baran',
   lastName: 'Yeler',
@@ -23,28 +23,28 @@ const keycloakUser: KeycloakUserAdministrationDetails = {
 };
 
 function buildService() {
-  const keycloak = {
-    listUserAdministrationDetails: vi.fn().mockResolvedValue([keycloakUser]),
+  const identityProvider = {
+    listUserAdministrationDetails: vi.fn().mockResolvedValue([identityUser]),
     replaceUserApplicationRoles: vi.fn().mockResolvedValue({
-      ...keycloakUser,
+      ...identityUser,
       roles: ['portal_user', 'platform_admin', 'kitchen_manager'],
     }),
   };
   const service = new UserAdministrationService(
-    keycloak as unknown as KeycloakAdminService,
+    identityProvider as unknown as IdentityAdminProvider,
   );
 
-  return { keycloak, service };
+  return { identityProvider, service };
 }
 
 describe('UserAdministrationService', () => {
-  it('lists password-changed Keycloak users without requiring a profile', async () => {
-    const { keycloak, service } = buildService();
+  it('lists password-changed identity users without requiring a profile', async () => {
+    const { identityProvider, service } = buildService();
 
     await expect(service.list()).resolves.toEqual([
       {
-        id: keycloakUser.id,
-        keycloakSubject: keycloakUser.id,
+        id: identityUser.id,
+        authSubject: identityUser.id,
         phoneE164: '+905416947430',
         firstName: 'Yunus Baran',
         lastName: 'Yeler',
@@ -52,65 +52,67 @@ describe('UserAdministrationService', () => {
         roles: ['portal_user'],
       },
     ]);
-    expect(keycloak.listUserAdministrationDetails).toHaveBeenCalledOnce();
+    expect(
+      identityProvider.listUserAdministrationDetails,
+    ).toHaveBeenCalledOnce();
   });
 
   it('hides users who have not changed their initial password', async () => {
-    const { keycloak, service } = buildService();
-    keycloak.listUserAdministrationDetails.mockResolvedValue([
-      { ...keycloakUser, initialPasswordChanged: false },
+    const { identityProvider, service } = buildService();
+    identityProvider.listUserAdministrationDetails.mockResolvedValue([
+      { ...identityUser, initialPasswordChanged: false },
     ]);
 
     await expect(service.list()).resolves.toEqual([]);
   });
 
-  it('reports a gateway error when the Keycloak user list cannot be read', async () => {
-    const { keycloak, service } = buildService();
-    keycloak.listUserAdministrationDetails.mockRejectedValue(
-      new KeycloakAdminError(503, 'Unavailable'),
+  it('reports a gateway error when the identity user list cannot be read', async () => {
+    const { identityProvider, service } = buildService();
+    identityProvider.listUserAdministrationDetails.mockRejectedValue(
+      new IdentityProviderError(503, 'Unavailable'),
     );
 
     await expect(service.list()).rejects.toBeInstanceOf(BadGatewayException);
   });
 
-  it('updates assignable roles directly on the Keycloak user', async () => {
-    const { keycloak, service } = buildService();
+  it('updates assignable roles directly on the identity user', async () => {
+    const { identityProvider, service } = buildService();
 
     await expect(
-      service.updateRoles(keycloakUser.id, 'another-user', {
+      service.updateRoles(identityUser.id, 'another-user', {
         roles: ['platform_admin', 'kitchen_manager'],
       }),
     ).resolves.toEqual(
       expect.objectContaining({
-        id: keycloakUser.id,
+        id: identityUser.id,
         roles: ['portal_user', 'platform_admin', 'kitchen_manager'],
       }),
     );
-    expect(keycloak.replaceUserApplicationRoles).toHaveBeenCalledWith(
-      keycloakUser.id,
+    expect(identityProvider.replaceUserApplicationRoles).toHaveBeenCalledWith(
+      identityUser.id,
       ['platform_admin', 'kitchen_manager'],
     );
   });
 
   it('does not let an administrator remove their own admin role', async () => {
-    const { keycloak, service } = buildService();
+    const { identityProvider, service } = buildService();
 
     await expect(
-      service.updateRoles(keycloakUser.id, keycloakUser.id, {
+      service.updateRoles(identityUser.id, identityUser.id, {
         roles: ['kitchen_manager'],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(keycloak.replaceUserApplicationRoles).not.toHaveBeenCalled();
+    expect(identityProvider.replaceUserApplicationRoles).not.toHaveBeenCalled();
   });
 
-  it('returns not found when the Keycloak user no longer exists', async () => {
-    const { keycloak, service } = buildService();
-    keycloak.replaceUserApplicationRoles.mockRejectedValue(
-      new KeycloakAdminError(404, 'User not found'),
+  it('returns not found when the identity user no longer exists', async () => {
+    const { identityProvider, service } = buildService();
+    identityProvider.replaceUserApplicationRoles.mockRejectedValue(
+      new IdentityProviderError(404, 'User not found'),
     );
 
     await expect(
-      service.updateRoles(keycloakUser.id, 'another-user', { roles: [] }),
+      service.updateRoles(identityUser.id, 'another-user', { roles: [] }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

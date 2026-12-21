@@ -24,16 +24,16 @@ jobs:
     env:
       CI: true
       AUTH_SECRET: ci-only-placeholder-secret-at-least-32-characters
-      AUTH_KEYCLOAK_ID: portal-web
-      AUTH_KEYCLOAK_SECRET: ci-only-placeholder-client-secret
-      AUTH_KEYCLOAK_ISSUER: http://localhost:8080/realms/hizmet
+      AUTH_ZITADEL_ID: ci-only-placeholder-client-id
+      AUTH_ZITADEL_SECRET: ci-only-placeholder-client-secret
+      AUTH_ZITADEL_ISSUER: http://zitadel.localhost:8080
+      AUTH_ZITADEL_PROJECT_ID: '100000000000000001'
       API_BASE_URL: http://localhost:3001/api/v1
       DATABASE_URL: postgresql://hizmet:hizmet@localhost:5432/hizmet
-      KEYCLOAK_ISSUER: http://localhost:8080/realms/hizmet
-      KEYCLOAK_AUDIENCE: portal-api
-      KEYCLOAK_ADMIN_CLIENT_ID: portal-admin-service
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ci-only-placeholder-admin-secret
-      KEYCLOAK_PORTAL_API_CLIENT_UUID: 844594e4-a183-46a3-80a7-97fdb6236d20
+      ZITADEL_ISSUER: http://zitadel.localhost:8080
+      ZITADEL_PROJECT_ID: '100000000000000001'
+      ZITADEL_AUDIENCE: '100000000000000001'
+      ZITADEL_ADMIN_TOKEN: ci-only-placeholder-admin-pat
 
     steps:
       - name: Checkout repository

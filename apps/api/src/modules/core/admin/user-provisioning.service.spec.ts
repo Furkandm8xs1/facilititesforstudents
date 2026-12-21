@@ -2,7 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { UserProfileRepository } from '../user-profile.repository';
-import type { KeycloakAdminService } from './keycloak-admin.service';
+import type { IdentityAdminProvider } from './identity-admin.provider';
 import { UserProvisioningService } from './user-provisioning.service';
 
 const input = {
@@ -24,48 +24,49 @@ const input = {
 
 describe('UserProvisioningService', () => {
   it('creates the identity before the application profile', async () => {
-    const keycloak = {
-      createUser: vi.fn().mockResolvedValue('keycloak-user-id'),
+    const identityProvider = {
+      createUser: vi.fn().mockResolvedValue('278419283746519283'),
       deleteUser: vi.fn(),
     };
     const userProfiles = {
       create: vi.fn().mockResolvedValue({ id: 'profile-id' }),
     };
     const service = new UserProvisioningService(
-      keycloak as unknown as KeycloakAdminService,
+      identityProvider as unknown as IdentityAdminProvider,
       userProfiles as unknown as UserProfileRepository,
     );
 
     const result = await service.create(input);
 
-    expect(keycloak.createUser).toHaveBeenCalledWith(
+    expect(identityProvider.createUser).toHaveBeenCalledWith(
       expect.objectContaining({ phoneE164: '+905550000000' }),
-      ['portal_user', 'platform_admin'],
-      input.roles,
+      ['portal_user', ...input.roles],
     );
     expect(userProfiles.create).toHaveBeenCalledWith(
-      'keycloak-user-id',
+      '278419283746519283',
       expect.objectContaining({ firstName: 'Sistem' }),
     );
     expect(result.mustChangePassword).toBe(true);
   });
 
-  it('removes the new Keycloak user when PostgreSQL rejects it', async () => {
-    const keycloak = {
-      createUser: vi.fn().mockResolvedValue('keycloak-user-id'),
+  it('removes the new identity user when PostgreSQL rejects it', async () => {
+    const identityProvider = {
+      createUser: vi.fn().mockResolvedValue('278419283746519283'),
       deleteUser: vi.fn().mockResolvedValue(undefined),
     };
     const userProfiles = {
       create: vi.fn().mockRejectedValue({ code: '23505' }),
     };
     const service = new UserProvisioningService(
-      keycloak as unknown as KeycloakAdminService,
+      identityProvider as unknown as IdentityAdminProvider,
       userProfiles as unknown as UserProfileRepository,
     );
 
     await expect(service.create(input)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(keycloak.deleteUser).toHaveBeenCalledWith('keycloak-user-id');
+    expect(identityProvider.deleteUser).toHaveBeenCalledWith(
+      '278419283746519283',
+    );
   });
 });
