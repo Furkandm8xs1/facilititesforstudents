@@ -1,11 +1,15 @@
 import { decodeJwt } from 'jose';
 import NextAuth, { type NextAuthConfig } from 'next-auth';
-import Keycloak from 'next-auth/providers/keycloak';
 import type { JWT } from 'next-auth/jwt';
+import Zitadel from 'next-auth/providers/zitadel';
 
-const keycloakIssuer = process.env.AUTH_KEYCLOAK_ISSUER!;
-const keycloakClientId = process.env.AUTH_KEYCLOAK_ID!;
-const keycloakClientSecret = process.env.AUTH_KEYCLOAK_SECRET!;
+const zitadelIssuer = (process.env.AUTH_ZITADEL_ISSUER ?? '')
+  .trim()
+  .replace(/\/+$/, '');
+const zitadelClientId = (process.env.AUTH_ZITADEL_ID ?? '').trim();
+const zitadelClientSecret = (process.env.AUTH_ZITADEL_SECRET ?? '').trim();
+const zitadelProjectId = (process.env.AUTH_ZITADEL_PROJECT_ID ?? '').trim();
+
 const applicationRoles = new Set([
   'portal_user',
   'platform_admin',
@@ -34,19 +38,34 @@ function filterApplicationRoles(value: unknown): string[] {
   ];
 }
 
-function rolesFromAccessToken(accessToken: string): string[] {
-  try {
-    const claims = decodeJwt(accessToken);
-    const realmRoles = claims.realm_access as { roles?: unknown } | undefined;
-    const resourceAccess = claims.resource_access as
-      Record<string, { roles?: unknown }> | undefined;
-    const portalApiRoles = resourceAccess?.['portal-api']?.roles;
-    const roles = [
-      ...(Array.isArray(realmRoles?.roles) ? realmRoles.roles : []),
-      ...(Array.isArray(portalApiRoles) ? portalApiRoles : []),
-    ];
+function readZitadelRoleKeys(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return [];
+  }
 
-    return filterApplicationRoles(roles);
+  return Object.entries(value)
+    .filter(
+      ([roleKey, grantMap]) =>
+        roleKey.trim().length > 0 &&
+        typeof grantMap === 'object' &&
+        grantMap !== null,
+    )
+    .map(([roleKey]) => roleKey);
+}
+
+export function rolesFromAccessToken(accessToken: string): string[] {
+  try {
+    const claims = decodeJwt(accessToken) as Record<string, unknown>;
+    const zitadelRoles = readZitadelRoleKeys(
+      claims['urn:zitadel:iam:org:project:roles'],
+    );
+    const zitadelProjectRoles = zitadelProjectId
+      ? readZitadelRoleKeys(
+          claims[`urn:zitadel:iam:org:project:${zitadelProjectId}:roles`],
+        )
+      : [];
+
+    return filterApplicationRoles([...zitadelRoles, ...zitadelProjectRoles]);
   } catch {
     return [];
   }
@@ -73,19 +92,21 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 
   try {
-    const response = await fetch(
-      `${keycloakIssuer}/protocol/openid-connect/token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: keycloakClientId,
-          client_secret: keycloakClientSecret,
-          grant_type: 'refresh_token',
-          refresh_token: refreshToken,
-        }),
-      },
-    );
+    const body = new URLSearchParams({
+      client_id: zitadelClientId,
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    });
+
+    if (zitadelClientSecret) {
+      body.set('client_secret', zitadelClientSecret);
+    }
+
+    const response = await fetch(`${zitadelIssuer}/oauth/v2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
     const refreshed = (await response.json()) as {
       access_token?: string;
       expires_in?: number;
@@ -93,7 +114,7 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
     };
 
     if (!response.ok || !refreshed.access_token) {
-      throw new Error('Keycloak erişim belirtecini yenilemedi.');
+      throw new Error('Zitadel erişim belirtecini yenilemedi.');
     }
 
     return {
@@ -109,37 +130,50 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 }
 
-async function endKeycloakSession(refreshToken: unknown): Promise<void> {
+async function endZitadelSession(refreshToken: unknown): Promise<void> {
   if (typeof refreshToken !== 'string') {
     return;
   }
 
-  const response = await fetch(
-    `${keycloakIssuer}/protocol/openid-connect/logout`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: keycloakClientId,
-        client_secret: keycloakClientSecret,
-        refresh_token: refreshToken,
-      }),
-      cache: 'no-store',
-    },
-  );
+  const body = new URLSearchParams({
+    client_id: zitadelClientId,
+    token: refreshToken,
+    token_type_hint: 'refresh_token',
+  });
+
+  if (zitadelClientSecret) {
+    body.set('client_secret', zitadelClientSecret);
+  }
+
+  const response = await fetch(`${zitadelIssuer}/oauth/v2/revoke`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    cache: 'no-store',
+  });
 
   if (!response.ok) {
-    throw new Error(`Keycloak oturumu kapatılamadı: HTTP ${response.status}`);
+    throw new Error(`Zitadel oturumu iptal edilemedi: HTTP ${response.status}`);
   }
 }
 
+const zitadelScopes = [
+  'openid',
+  'profile',
+  'offline_access',
+  'urn:zitadel:iam:org:project:roles',
+  ...(zitadelProjectId
+    ? [`urn:zitadel:iam:org:project:id:${zitadelProjectId}:aud`]
+    : []),
+];
+
 const config = {
   providers: [
-    Keycloak({
-      clientId: keycloakClientId,
-      clientSecret: keycloakClientSecret,
-      issuer: keycloakIssuer,
-      authorization: { params: { scope: 'openid' } },
+    Zitadel({
+      clientId: zitadelClientId,
+      clientSecret: zitadelClientSecret,
+      issuer: zitadelIssuer,
+      authorization: { params: { scope: zitadelScopes.join(' ') } },
     }),
   ],
   pages: {
@@ -155,10 +189,10 @@ const config = {
       const token = 'token' in message ? message.token : null;
 
       try {
-        await endKeycloakSession(token?.refreshToken);
+        await endZitadelSession(token?.refreshToken);
       } catch (error) {
         console.error(
-          'Keycloak SSO oturumu kapatılamadı; yerel oturum kapatılmaya devam ediyor.',
+          'Zitadel SSO oturumu kapatılamadı; yerel oturum kapatılmaya devam ediyor.',
           error instanceof Error ? error.message : undefined,
         );
       }
