@@ -153,8 +153,10 @@ and troubleshooting commands.
 
 ## Further documentation
 
-- [Zitadel setup guide](docs/auth-zitadel-setup.md)
+- [Authentication & Zitadel guide](docs/auth/README.md)
+- [Database documentation & ER diagrams](docs/database/README.md)
 - [Docker learning guide](docs/docker/README.md)
+- [Monitoring guide](docs/monitoring/README.md)
 - [System architecture (archived draft)](docs/_archive/architecture.md)
 - [Professional GitHub workflow (archived note)](docs/_archive/github-professional-workflow.md)
 - [Application map](apps/README.md)

@@ -3,7 +3,7 @@
 This directory contains the executable applications in the dormitory services
 portal. The repository is a monorepo, but the runtime is currently a modular
 monolith: one web application, one API application, one PostgreSQL database,
-and one Keycloak identity server.
+and one Zitadel identity server.
 
 ## Application map
 
@@ -15,12 +15,12 @@ and one Keycloak identity server.
 ## End-to-end request flow
 
 1. A user opens the Next.js application.
-2. NextAuth redirects an unauthenticated user to Keycloak.
-3. Keycloak authenticates the phone-number username and returns tokens.
-4. NextAuth stores the access token, refresh token, expiry, and application
+2. Auth.js redirects an unauthenticated user to Zitadel.
+3. Zitadel authenticates the phone-number username and returns tokens.
+4. Auth.js stores the access token, refresh token, expiry, and application
    roles in its encrypted JWT session.
 5. A server component or server action reads the session with `auth()`.
-6. The web API client sends the Keycloak access token to NestJS as a Bearer
+6. The web API client sends the Zitadel access token to NestJS as a Bearer
    token.
 7. The global JWT guard verifies signature, issuer, audience, and expiry.
 8. The global roles guard checks route metadata when a role is required.
@@ -29,7 +29,7 @@ and one Keycloak identity server.
 
 ## Shared rules
 
-- Keycloak owns credentials, login, password changes, and role claims.
+- Zitadel owns credentials, login, password changes, and role claims.
 - PostgreSQL owns application profiles, wallets, products, stock, orders, and
   immutable financial/audit history.
 - Money is stored as integer minor units. `3500` means `35.00 TRY`.

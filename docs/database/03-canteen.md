@@ -26,8 +26,9 @@ The tables form two groups that meet at `canteen.product`:
 
 - **Snapshots, not joins, for history.** `order_item` copies the product name
   and price at order time, so later price edits never rewrite past orders.
-- **Stock is reserved vs. on hand.** `stock_reserved <= stock_on_hand` prevents
-  overselling.
+- **Stock invariant (`stock_reserved <= stock_on_hand`).** Placing an order
+  checks `stock_on_hand - stock_reserved` and deducts `stock_on_hand`
+  immediately; `stock_reserved` is retained as a schema-level safety constraint.
 - **Orders are paid immediately.** Placing an order writes a wallet
   `HOLD` + `CAPTURE` in the same transaction.
 
@@ -63,14 +64,16 @@ erDiagram
 
     PRODUCT {
         uuid id PK
-        uuid canteen_id FK
+        uuid canteen_id FK, UK "unique with name_key"
         text name
-        text name_key UK "unique per store"
+        text name_key UK "unique with canteen_id"
         bigint price_minor "whole lira"
         bigint stock_on_hand
         bigint stock_reserved
         boolean listed
         timestamptz archived_at "soft delete"
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     PRODUCT_EVENT {
@@ -172,7 +175,7 @@ sequenceDiagram
     participant W as wallet.ledger_entry
 
     C->>API: POST order (idempotency key)
-    API->>P: check and reserve stock
+    API->>P: check availability and deduct stock_on_hand
     API->>O: INSERT order (PLACED) + order_item snapshots
     API->>W: INSERT HOLD then CAPTURE (reference_id = order.id)
     API->>O: INSERT order_event (NULL → PLACED)

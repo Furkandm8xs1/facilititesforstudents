@@ -14,7 +14,7 @@ creates new accounts.
 1. The administrator page reads the NextAuth session.
 2. Missing authentication redirects to `/login`.
 3. Missing `platform_admin` redirects to `/`.
-4. The users page loads `GET /admin/users`, which reads Keycloak directly and
+4. The users page loads `GET /admin/users`, which reads Zitadel directly and
    returns accounts that completed their first password change without
    requiring a PostgreSQL profile, then renders them as table rows.
 5. The page derives an eight-role, two-by-four summary from the already loaded
@@ -28,7 +28,7 @@ creates new accounts.
 2. The expanded editor displays the required `portal_user` role and the shared
    assignable role catalog.
 3. `users/actions.ts` rechecks `platform_admin` before calling the API.
-4. The API updates only managed application roles in Keycloak.
+4. The API updates only managed application roles in Zitadel.
 5. An administrator cannot remove their own `platform_admin` role.
 6. The page is revalidated after a successful update.
 
@@ -43,9 +43,9 @@ creates new accounts.
 5. `createUser` in `@/lib/api` calls `POST /admin/users`.
 6. API validation errors are returned by field name and displayed by the form.
 7. On success the form resets, and the new user must change the temporary
-   password on first Keycloak login.
+   password on first Zitadel login.
 
 ## Important boundary
 
-The web action does not call Keycloak directly. The NestJS core module owns the
-Keycloak Admin API and compensates for partial Keycloak/PostgreSQL failures.
+The web action does not call Zitadel directly. The NestJS core module owns the
+Zitadel Admin API and compensates for partial Zitadel/PostgreSQL failures.

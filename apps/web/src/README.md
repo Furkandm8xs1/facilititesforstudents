@@ -6,7 +6,7 @@ This directory contains the application code that runs in Next.js.
 
 | Path                                             | Responsibility                                                                        |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| [`auth.ts`](./auth.ts)                           | NextAuth Keycloak provider, token refresh, role extraction, and session construction  |
+| [`auth.ts`](./auth.ts)                           | Auth.js Zitadel provider, token refresh, role extraction, and session construction    |
 | [`proxy.ts`](./proxy.ts)                         | Re-exports the NextAuth proxy and defines protected-path matching                     |
 | [`app/`](./app/README.md)                        | Pages, layouts, client forms, and server actions                                      |
 | [`lib/`](./lib/README.md)                        | Typed NestJS API client and money formatter                                           |
@@ -19,7 +19,7 @@ This directory contains the application code that runs in Next.js.
 - Client components own interactive form state through `useActionState`.
 - Server actions contain `'use server'`, re-read the authenticated session, and
   call the API with the server-only access token.
-- Client components never receive the Keycloak access token.
+- Client components never receive the Zitadel access token.
 
 ## Typical read flow
 

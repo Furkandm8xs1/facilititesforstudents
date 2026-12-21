@@ -7,14 +7,14 @@ problems and have different lifecycles.
 ## Why Docker is used here
 
 Without containers, a developer must install compatible versions of Node.js,
-npm, PostgreSQL, and Keycloak directly on the host, configure their ports, and
+npm, PostgreSQL, and Zitadel directly on the host, configure their ports, and
 keep their settings synchronized. Docker packages each runtime with its
 dependencies and Docker Compose describes how all runtimes connect.
 
 The benefits for this project are:
 
 - the web and API always run on Node.js 24 inside Linux images;
-- PostgreSQL and Keycloak versions are pinned;
+- PostgreSQL and Zitadel run from standardized container images;
 - service names and internal ports are consistent;
 - startup order and health checks are declared as code;
 - the same four-service model can be reproduced on another machine;
@@ -103,11 +103,11 @@ outputs.
 
 ## Registry image versus locally built image
 
-PostgreSQL and Keycloak use images downloaded from registries:
+PostgreSQL and Zitadel use images downloaded from registries:
 
 ```yaml
 image: postgres:18-alpine
-image: quay.io/keycloak/keycloak:26.7.2
+image: ghcr.io/zitadel/zitadel:latest
 ```
 
 The API and web images are built locally from source:
@@ -143,12 +143,12 @@ and the API's container port.
 
 The current mappings are:
 
-| Service    | Internal address             | Published host address         |
-| ---------- | ---------------------------- | ------------------------------ |
-| Web        | `http://web:3000`            | `http://127.0.0.1:3000`        |
-| API        | `http://api:3001`            | `http://127.0.0.1:3001`        |
-| Keycloak   | `http://keycloak:8080`       | `http://localhost:8080`        |
-| PostgreSQL | `postgresql://postgres:5432` | `postgresql://127.0.0.1:55432` |
+| Service    | Internal address             | Published host address          |
+| ---------- | ---------------------------- | ------------------------------- |
+| Web        | `http://web:3000`            | `http://localhost:3000`         |
+| API        | `http://api:3001`            | `http://127.0.0.1:3001`         |
+| Zitadel    | `http://zitadel:8080`        | `http://zitadel.localhost:8080` |
+| PostgreSQL | `postgresql://postgres:5432` | `postgresql://127.0.0.1:55432`  |
 
 `EXPOSE 3000` in a Dockerfile does not publish a port. It is image metadata.
 Compose's `ports` entry performs the publication.
@@ -160,7 +160,7 @@ service joins it unless configured otherwise. Docker provides DNS on that
 network, so service names resolve to container addresses:
 
 - `postgres` resolves to the PostgreSQL container;
-- `keycloak` resolves to the Keycloak container;
+- `zitadel` resolves to the Zitadel container;
 - `api` resolves to the NestJS container;
 - `web` resolves to the Next.js container.
 
@@ -181,18 +181,18 @@ DATABASE_URL=postgresql://...@postgres:5432/hizmet
 API_BASE_URL=http://api:3001/api/v1
 ```
 
-### Why Keycloak uses keycloak.localhost
+### Why Zitadel uses zitadel.localhost
 
 OpenID Connect tokens contain an issuer URL. The browser and the web/API
 containers must agree on exactly the same issuer string. The project uses:
 
 ```text
-http://keycloak.localhost:8080/realms/hizmet
+http://zitadel.localhost:8080
 ```
 
 On the host, the special `.localhost` domain resolves to the loopback address,
-which reaches Keycloak through the published port. Inside the Compose network,
-`keycloak.localhost` is configured as a network alias for the `keycloak`
+which reaches Zitadel through the published port. Inside the Compose network,
+`zitadel.localhost` is configured as a network alias for the `zitadel`
 service. The same URL therefore works from both locations and token issuer
 validation remains consistent.
 
@@ -221,7 +221,7 @@ container is stopped, removed, or replaced.
 The same PostgreSQL cluster contains two project databases:
 
 - `hizmet` for application data;
-- `keycloak` for identity data.
+- `zitadel` for identity data.
 
 A volume is not a backup. Accidental SQL changes, application bugs, corruption,
 or `docker compose down -v` can still destroy data. Maintain logical backups
@@ -229,21 +229,19 @@ outside the volume.
 
 ## Bind mount
 
-A bind mount maps a host path directly into a container. Two read-only bind
-mounts are used:
+A bind mount maps a host path directly into a container. A read-only bind mount
+is used for PostgreSQL initialization:
 
 ```yaml
 - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
-- ./infra/keycloak:/opt/keycloak/data/import:ro
 ```
 
 `:ro` means the container can read but cannot modify the host files.
 
 PostgreSQL executes files from `docker-entrypoint-initdb.d` only when creating
-a new, empty database cluster. Keycloak starts with `--import-realm`, but its
-`IGNORE_EXISTING` behavior skips the imported realm when that realm already
-exists in the database. These mounts initialize new environments; they do not
-replace ongoing database migrations or backups.
+a new, empty database cluster (creating the `zitadel` database and initial
+schemas). This mount initializes new environments; it does not replace ongoing
+database migrations or backups.
 
 ## Environment variable interpolation
 
@@ -274,9 +272,9 @@ web services use Node's built-in `fetch`.
 
 `depends_on` expresses startup ordering:
 
-- Keycloak waits for PostgreSQL to be healthy;
-- the API waits for PostgreSQL to be healthy and Keycloak to start;
-- the web service waits for the API to become healthy and Keycloak to start.
+- Zitadel waits for PostgreSQL to be healthy;
+- the API waits for PostgreSQL to be healthy and Zitadel to start;
+- the web service waits for the API to become healthy and Zitadel to start.
 
 Health checks improve startup behavior, but they are not a complete monitoring
 system. Runtime monitoring and alerting are separate operational concerns.

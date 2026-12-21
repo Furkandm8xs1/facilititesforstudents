@@ -42,7 +42,7 @@ openssl rand -base64 32
 
 Paste the output into the `AUTH_SECRET` entry in `.env`.
 
-The example PostgreSQL passwords and Keycloak client secrets are intended only
+The example PostgreSQL passwords and Zitadel secrets are intended only
 for local development. Replace all secrets for a real deployment. The
 repository ignores `.env`, and `.dockerignore` prevents it from being copied
 into image build contexts.
@@ -69,13 +69,13 @@ The options mean:
 
 During the first run, Docker may:
 
-1. pull the Node.js, PostgreSQL, and Keycloak base images;
+1. pull the Node.js, PostgreSQL, and Zitadel base images;
 2. install npm dependencies in image build stages;
 3. compile the NestJS and Next.js applications;
 4. create `hizmet_default`;
 5. create or reuse `hizmet_postgres_data`;
 6. initialize PostgreSQL when the volume is empty;
-7. start Keycloak after PostgreSQL is healthy;
+7. start Zitadel after PostgreSQL is healthy;
 8. run API database migrations;
 9. start NestJS and wait for its health check;
 10. start Next.js and wait for its health check.
@@ -92,17 +92,17 @@ Expected services:
 
 ```text
 hizmet-postgres-1
-hizmet-keycloak-1
+hizmet-zitadel-1
 hizmet-api-1
 hizmet-web-1
 ```
 
 The `postgres`, `api`, and `web` services have Docker health checks.
-Keycloak should be in the `running` state and its OpenID Connect discovery
+Zitadel should be in the `running` state and its OpenID Connect discovery
 endpoint should respond:
 
 ```bash
-curl http://keycloak.localhost:8080/realms/hizmet/.well-known/openid-configuration
+curl http://zitadel.localhost:8080/.well-known/openid-configuration
 ```
 
 Application checks:
@@ -128,7 +128,7 @@ docker compose logs -f
 docker compose logs -f web api
 
 # Show logs generated during the last ten minutes
-docker compose logs --since=10m postgres keycloak api web
+docker compose logs --since=10m postgres zitadel api web
 ```
 
 Press Ctrl+C to stop following logs. This does not stop the containers.
@@ -136,7 +136,7 @@ Press Ctrl+C to stop following logs. This does not stop the containers.
 Important startup messages include:
 
 - PostgreSQL reporting that it is ready to accept connections;
-- Keycloak reporting that it is listening on port 8080;
+- Zitadel reporting that it is listening on port 8080;
 - the API migration runner reporting `Applied` or `Skipped` migration files;
 - NestJS reporting that the application started;
 - Next.js reporting that it is ready on port 3000.
@@ -248,13 +248,13 @@ Test internal routes:
 
 ```bash
 docker compose exec web node -e "fetch('http://api:3001/api/v1/health').then(r => r.text()).then(console.log)"
-docker compose exec api node -e "fetch('http://keycloak.localhost:8080/realms/hizmet/.well-known/openid-configuration').then(r => r.json()).then(x => console.log(x.issuer))"
+docker compose exec api node -e "fetch('http://zitadel.localhost:8080/.well-known/openid-configuration').then(r => r.json()).then(x => console.log(x.issuer))"
 ```
 
-The expected Keycloak issuer is:
+The expected Zitadel issuer is:
 
 ```text
-http://keycloak.localhost:8080/realms/hizmet
+http://zitadel.localhost:8080
 ```
 
 Never configure a container to reach another service through `localhost`.
@@ -278,7 +278,7 @@ List databases without changing them:
 docker compose exec postgres psql -U hizmet -d postgres -c '\l'
 ```
 
-The cluster should contain at least `hizmet`, `keycloak`, and `postgres`.
+The cluster should contain at least `hizmet`, `zitadel`, and `postgres`.
 
 ## Database backups
 
@@ -296,15 +296,15 @@ docker compose exec -T postgres \
   --file=/tmp/hizmet.dump
 
 docker compose exec -T postgres \
-  pg_dump -U hizmet -d keycloak --format=custom \
-  --file=/tmp/keycloak.dump
+  pg_dump -U hizmet -d zitadel --format=custom \
+  --file=/tmp/zitadel.dump
 
 docker compose exec -T postgres \
   pg_dumpall -U hizmet --roles-only \
   --file=/tmp/roles.sql
 
 docker compose cp postgres:/tmp/hizmet.dump .backups/hizmet.dump
-docker compose cp postgres:/tmp/keycloak.dump .backups/keycloak.dump
+docker compose cp postgres:/tmp/zitadel.dump .backups/zitadel.dump
 docker compose cp postgres:/tmp/roles.sql .backups/roles.sql
 ```
 
@@ -312,14 +312,14 @@ Validate that custom-format archives can be read:
 
 ```bash
 docker compose exec -T postgres pg_restore --list /tmp/hizmet.dump
-docker compose exec -T postgres pg_restore --list /tmp/keycloak.dump
+docker compose exec -T postgres pg_restore --list /tmp/zitadel.dump
 ```
 
 Record checksums after copying:
 
 ```bash
 shasum -a 256 .backups/hizmet.dump
-shasum -a 256 .backups/keycloak.dump
+shasum -a 256 .backups/zitadel.dump
 shasum -a 256 .backups/roles.sql
 ```
 
@@ -331,7 +331,7 @@ independent of the Docker host.
 
 A restore is destructive when it targets existing databases. Before restoring:
 
-1. stop the web, API, and Keycloak services;
+1. stop the web, API, and Zitadel services;
 2. preserve the current volume or take another backup;
 3. confirm the target database and backup timestamp;
 4. test the restore into a disposable PostgreSQL instance first;
@@ -351,7 +351,7 @@ docker compose down
 
 This stops and removes:
 
-- web, API, Keycloak, and PostgreSQL containers;
+- web, API, Zitadel, and PostgreSQL containers;
 - the `hizmet_default` network.
 
 It preserves:
@@ -383,7 +383,7 @@ docker compose down --rmi local
 ```
 
 `docker compose down -v` deletes `hizmet_postgres_data`, including application
-and Keycloak databases. Treat it as permanent data deletion.
+and Zitadel databases. Treat it as permanent data deletion.
 
 Broad commands such as `docker system prune` affect Docker resources outside
 this project. Do not use them as routine project cleanup.
@@ -399,7 +399,7 @@ docker compose ps
 docker compose logs --tail=100 api web
 ```
 
-Before changing PostgreSQL or Keycloak image versions:
+Before changing PostgreSQL or Zitadel image versions:
 
 1. read the official release and upgrade notes;
 2. create and verify logical backups;
@@ -463,30 +463,30 @@ Resolve the migration or database problem instead of bypassing the entrypoint.
 Check the shared issuer from the host:
 
 ```bash
-curl http://keycloak.localhost:8080/realms/hizmet/.well-known/openid-configuration
+curl http://zitadel.localhost:8080/.well-known/openid-configuration
 ```
 
 Check it from the web container:
 
 ```bash
-docker compose exec web node -e "fetch('http://keycloak.localhost:8080/realms/hizmet/.well-known/openid-configuration').then(r => r.json()).then(x => console.log(x.issuer))"
+docker compose exec web node -e "fetch('http://zitadel.localhost:8080/.well-known/openid-configuration').then(r => r.json()).then(x => console.log(x.issuer))"
 ```
 
-Both should print an issuer beginning with
-`http://keycloak.localhost:8080/realms/hizmet`. An issuer hostname mismatch
+Both should print an issuer matching
+`http://zitadel.localhost:8080`. An issuer hostname mismatch
 causes OpenID Connect discovery or token verification errors.
 
-### Keycloak starts but users appear missing
+### Zitadel starts but users appear missing
 
-Do not re-import the realm or delete containers immediately. First verify:
+Do not delete containers or volumes immediately. First verify:
 
 ```bash
 docker volume inspect hizmet_postgres_data
-docker compose logs --tail=200 postgres keycloak
-docker compose exec postgres psql -U hizmet -d keycloak -c 'SELECT count(*) FROM user_entity;'
+docker compose logs --tail=200 postgres zitadel
+docker compose exec postgres psql -U hizmet -d zitadel -c '\dt projections.*'
 ```
 
-Keycloak users live in PostgreSQL, not in the Keycloak container filesystem.
+Zitadel users live in PostgreSQL, not in the Zitadel container filesystem.
 
 ### Database appears empty
 
@@ -519,7 +519,7 @@ Before considering a deployment healthy:
 - PostgreSQL, API, and web health states are healthy;
 - `http://localhost:3001/api/v1/health` returns HTTP 200;
 - `http://localhost:3000/login` returns HTTP 200;
-- Keycloak discovery returns the expected `keycloak.localhost` issuer;
-- the login action redirects to Keycloak;
-- existing application and Keycloak records remain present;
+- Zitadel discovery returns the expected `zitadel.localhost` issuer;
+- the login action redirects to Zitadel;
+- existing application and Zitadel records remain present;
 - a recent backup exists before risky maintenance.

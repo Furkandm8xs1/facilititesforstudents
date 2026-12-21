@@ -35,28 +35,45 @@ services:
       retries: 10
     restart: unless-stopped
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.7.2
-    command: start-dev --import-realm
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:latest
+    user: '0'
+    command: start-from-init --masterkeyFromEnv --tlsMode disabled
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${POSTGRES_USER:-hizmet}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
-      KC_HEALTH_ENABLED: 'true'
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?ZITADEL_MASTERKEY must be 32 chars in .env}
+      ZITADEL_EXTERNALDOMAIN: ${ZITADEL_EXTERNAL_DOMAIN:-zitadel.localhost}
+      ZITADEL_EXTERNALPORT: ${ZITADEL_EXTERNAL_PORT:-8080}
+      ZITADEL_EXTERNALSECURE: ${ZITADEL_EXTERNAL_SECURE:-false}
+      ZITADEL_DATABASE_POSTGRES_HOST: postgres
+      ZITADEL_DATABASE_POSTGRES_PORT: '5432'
+      ZITADEL_DATABASE_POSTGRES_DATABASE: zitadel
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: ${POSTGRES_USER:-hizmet}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: ${POSTGRES_USER:-hizmet}
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: Hizmet
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: 'false'
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: ${ZITADEL_ADMIN_USERNAME:-admin@hizmet.localhost}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:-Password1!}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: 'false'
+      ZITADEL_FIRSTINSTANCE_PATPATH: /machinekey/admin.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: portal-admin-service
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: Portal Admin Service
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: '2030-01-01T00:00:00Z'
+      ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE: prometheus
     ports:
-      - '8080:8080'
+      - '0.0.0.0:8080:8080'
     volumes:
-      - ./infra/keycloak:/opt/keycloak/data/import:ro
+      - zitadel_bootstrap:/machinekey
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       default:
         aliases:
-          - keycloak.localhost
+          - zitadel.localhost
     restart: unless-stopped
 
   api:
@@ -65,19 +82,18 @@ services:
       dockerfile: Dockerfile.api
     environment:
       API_PORT: '3001'
-      CORS_ORIGIN: http://localhost:3000
+      CORS_ORIGIN: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
       DATABASE_URL: postgresql://${POSTGRES_USER:-hizmet}:${POSTGRES_PASSWORD:-hizmet_dev_password}@postgres:5432/${POSTGRES_DB:-hizmet}
-      KEYCLOAK_ISSUER: http://keycloak.localhost:8080/realms/hizmet
-      KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-portal-api}
-      KEYCLOAK_ADMIN_CLIENT_ID: ${KEYCLOAK_ADMIN_CLIENT_ID:-portal-admin-service}
-      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-hizmet-local-admin-service-secret}
-      KEYCLOAK_PORTAL_API_CLIENT_UUID: ${KEYCLOAK_PORTAL_API_CLIENT_UUID:-844594e4-a183-46a3-80a7-97fdb6236d20}
+      ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
+      ZITADEL_PROJECT_ID: ${ZITADEL_PROJECT_ID:?ZITADEL_PROJECT_ID must be set in .env}
+      ZITADEL_AUDIENCE: ${ZITADEL_AUDIENCE:-${ZITADEL_PROJECT_ID}}
+      ZITADEL_ADMIN_TOKEN: ${ZITADEL_ADMIN_TOKEN:?ZITADEL_ADMIN_TOKEN must be set in .env}
     ports:
       - '127.0.0.1:3001:3001'
     depends_on:
       postgres:
         condition: service_healthy
-      keycloak:
+      zitadel:
         condition: service_started
     healthcheck:
       test:
@@ -100,19 +116,20 @@ services:
     environment:
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
       AUTH_TRUST_HOST: 'true'
-      AUTH_URL: http://localhost:3000
-      AUTH_KEYCLOAK_ID: ${AUTH_KEYCLOAK_ID:-portal-web}
-      AUTH_KEYCLOAK_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:-hizmet-local-web-secret}
-      AUTH_KEYCLOAK_ISSUER: http://keycloak.localhost:8080/realms/hizmet
+      AUTH_URL: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
+      AUTH_ZITADEL_ID: ${AUTH_ZITADEL_ID:?AUTH_ZITADEL_ID must be set in .env}
+      AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:-}
+      AUTH_ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
+      AUTH_ZITADEL_PROJECT_ID: ${ZITADEL_PROJECT_ID:?ZITADEL_PROJECT_ID must be set in .env}
       API_BASE_URL: http://api:3001/api/v1
       HOSTNAME: 0.0.0.0
       PORT: '3000'
     ports:
-      - '127.0.0.1:3000:3000'
+      - '0.0.0.0:3000:3000'
     depends_on:
       api:
         condition: service_healthy
-      keycloak:
+      zitadel:
         condition: service_started
     healthcheck:
       test:
@@ -130,6 +147,7 @@ services:
 
 volumes:
   postgres_data:
+  zitadel_bootstrap:
 ```
 
 ## Project name
@@ -201,7 +219,7 @@ PostgreSQL listens on `5432` inside the container. The host publishes it on
 `127.0.0.1:55432` by default. Binding to `127.0.0.1` prevents other machines
 on the local network from connecting directly.
 
-Keycloak and the API do not use host port `55432`. They connect through the
+Zitadel and the API do not use host port `55432`. They connect through the
 private network on `postgres:5432`.
 
 ### Persistent and initialization mounts
@@ -217,7 +235,7 @@ container replacement.
 
 The second line is a read-only bind mount. The official image executes
 initialization files from this directory only when the database cluster is
-empty. The project uses it to create the separate `keycloak` database.
+empty. The project uses it to create the separate `zitadel` database.
 
 ### PostgreSQL health check
 
@@ -240,65 +258,41 @@ container unhealthy after ten consecutive failures.
 `CMD-SHELL` runs the probe through the container shell, allowing variable
 substitution in the command.
 
-## Keycloak service
+## Zitadel service
 
 ### Image and command
 
 ```yaml
-image: quay.io/keycloak/keycloak:26.7.2
-command: start-dev --import-realm
+image: ghcr.io/zitadel/zitadel:latest
+command: start-from-init --masterkeyFromEnv --tlsMode disabled
 ```
 
-The image version is pinned to Keycloak 26.7.2. `command` overrides the
-image's default arguments:
-
-- `start-dev` runs Keycloak's development mode, suitable for this local stack;
-- `--import-realm` checks the mounted import directory during startup.
-
-`start-dev` is not a production internet deployment configuration. A public
-deployment should use Keycloak production mode, HTTPS, explicit hostname
-settings, hardened secrets, and an appropriate reverse proxy.
+`start-from-init` initializes the database and first instance on a fresh
+PostgreSQL volume, then starts the HTTP/gRPC server on port `8080`. `--tlsMode
+disabled` is intended for local development; a public deployment should terminate
+TLS at a reverse proxy and set `ZITADEL_EXTERNAL_SECURE=true`.
 
 ### Database configuration
 
 ```yaml
 environment:
-  KC_DB: postgres
-  KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-  KC_DB_USERNAME: ${POSTGRES_USER:-hizmet}
-  KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
+  ZITADEL_DATABASE_POSTGRES_HOST: postgres
+  ZITADEL_DATABASE_POSTGRES_PORT: '5432'
+  ZITADEL_DATABASE_POSTGRES_DATABASE: zitadel
+  ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: ${POSTGRES_USER:-hizmet}
+  ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:-hizmet_dev_password}
 ```
 
-Keycloak stores its state in the `keycloak` database inside the PostgreSQL
-service. The hostname is the Compose service name and the port is PostgreSQL's
-internal port.
+Zitadel stores its state in the `zitadel` database inside the PostgreSQL
+service. Replacing the Zitadel container does not delete users, projects, or
+role grants as long as `hizmet_postgres_data` remains.
 
-Keycloak is therefore stateless with respect to its own container filesystem.
-Replacing the Keycloak container does not delete users or roles as long as the
-PostgreSQL volume remains.
+### Bootstrap administrator and machine key
 
-### Bootstrap administrator
-
-```yaml
-KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
-```
-
-These values bootstrap administrative access when required. Development
-defaults must be replaced outside a disposable local environment.
-
-### Realm import
-
-```yaml
-volumes:
-  - ./infra/keycloak:/opt/keycloak/data/import:ro
-```
-
-The repository's realm JSON is visible to Keycloak as read-only input. On an
-existing database, Keycloak reports that the realm already exists and skips the
-import. Changing the JSON does not automatically update an already imported
-realm; ongoing changes must be applied deliberately through Keycloak
-administration or an explicit import strategy.
+`ZITADEL_FIRSTINSTANCE_*` variables create the initial organization (`Hizmet`),
+human administrator, and the `portal-admin-service` machine user whose Personal
+Access Token is written to `/machinekey/admin.pat` inside the
+`zitadel_bootstrap` named volume.
 
 ### Startup dependency
 
@@ -308,8 +302,7 @@ depends_on:
     condition: service_healthy
 ```
 
-Compose starts Keycloak only after the PostgreSQL health check succeeds. This
-prevents normal startup from racing the database initialization.
+Compose starts Zitadel only after the PostgreSQL health check succeeds.
 
 ### Network alias
 
@@ -317,24 +310,22 @@ prevents normal startup from racing the database initialization.
 networks:
   default:
     aliases:
-      - keycloak.localhost
+      - zitadel.localhost
 ```
 
-The alias makes `keycloak.localhost` resolve to the Keycloak container from
-other containers. On the host, `keycloak.localhost` resolves to loopback and
-uses published port 8080. This shared hostname gives browser and server-side
-OpenID Connect clients the same issuer URL.
+The alias makes `zitadel.localhost` resolve to the Zitadel container from other
+containers. On the host, `zitadel.localhost` resolves to loopback and uses
+published port `8080`. This shared hostname gives browser and server-side
+OpenID Connect clients the exact same issuer URL.
 
-### Health support
+### Prometheus metrics
 
 ```yaml
-KC_HEALTH_ENABLED: 'true'
+ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE: prometheus
 ```
 
-This enables Keycloak health endpoints on its management interface. The current
-Compose file does not define a Docker health check for Keycloak; API and web
-startup dependencies use `service_started`. Authentication discovery and
-token requests still fail visibly if Keycloak has not become ready.
+Enables Zitadel's `/debug/metrics` endpoint so the optional monitoring stack
+can scrape Zitadel metrics over the private Docker network.
 
 ## API service
 
@@ -353,18 +344,19 @@ needed for the npm workspace lockfile and manifests.
 
 ```yaml
 API_PORT: '3001'
-CORS_ORIGIN: http://localhost:3000
+CORS_ORIGIN: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
 DATABASE_URL: postgresql://...@postgres:5432/hizmet
-KEYCLOAK_ISSUER: http://keycloak.localhost:8080/realms/hizmet
+ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
 ```
 
 - `API_PORT` selects the internal NestJS port;
-- `CORS_ORIGIN` permits browser requests from the local portal origin;
+- `CORS_ORIGIN` permits browser requests from the configured portal origin;
 - `DATABASE_URL` connects to PostgreSQL over the private network;
-- `KEYCLOAK_ISSUER` is both the expected token issuer and the JWKS base URL.
+- `ZITADEL_ISSUER` is both the expected token issuer and the JWKS base URL.
 
-The remaining Keycloak variables configure the access-token audience and the
-service account used for user and role administration.
+The remaining Zitadel variables (`ZITADEL_PROJECT_ID`, `ZITADEL_AUDIENCE`,
+`ZITADEL_ADMIN_TOKEN`) configure JWT audience verification and the machine
+account used for user and role administration.
 
 ### API port
 
@@ -383,14 +375,13 @@ of this host mapping.
 depends_on:
   postgres:
     condition: service_healthy
-  keycloak:
+  zitadel:
     condition: service_started
 ```
 
 The database must be healthy before the API entrypoint runs migrations.
-Keycloak must at least be started. The API initializes its Keycloak network
-clients lazily, so it can start before the identity server completes every
-startup task.
+Zitadel must at least be started. The API initializes its Zitadel JWKS client
+lazily, so it can start before the identity server completes every startup task.
 
 ### API health check
 
@@ -434,17 +425,18 @@ Dockerfile chapter.
 ```yaml
 AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET must be set in .env}
 AUTH_TRUST_HOST: 'true'
-AUTH_URL: http://localhost:3000
-AUTH_KEYCLOAK_ID: ${AUTH_KEYCLOAK_ID:-portal-web}
-AUTH_KEYCLOAK_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:-hizmet-local-web-secret}
-AUTH_KEYCLOAK_ISSUER: http://keycloak.localhost:8080/realms/hizmet
+AUTH_URL: ${PUBLIC_WEB_URL:?PUBLIC_WEB_URL must be set in .env}
+AUTH_ZITADEL_ID: ${AUTH_ZITADEL_ID:?AUTH_ZITADEL_ID must be set in .env}
+AUTH_ZITADEL_SECRET: ${AUTH_ZITADEL_SECRET:-}
+AUTH_ZITADEL_ISSUER: ${PUBLIC_ZITADEL_URL:-http://zitadel.localhost:8080}
+AUTH_ZITADEL_PROJECT_ID: ${ZITADEL_PROJECT_ID:?ZITADEL_PROJECT_ID must be set in .env}
 ```
 
 - `AUTH_SECRET` encrypts and signs Auth.js session material and is mandatory;
-- `AUTH_TRUST_HOST` allows the local host header in this deployment;
+- `AUTH_TRUST_HOST` allows the configured host header in this deployment;
 - `AUTH_URL` establishes the canonical public callback origin;
-- the client ID and secret identify the confidential Keycloak web client;
-- the issuer must match the issuer used in Keycloak tokens and discovery.
+- `AUTH_ZITADEL_ID` and `AUTH_ZITADEL_SECRET` identify the Zitadel OIDC web app;
+- `AUTH_ZITADEL_ISSUER` must match the issuer used in Zitadel tokens and discovery.
 
 ### Server-to-server API URL
 
@@ -487,12 +479,12 @@ No top-level custom `networks` declaration is required. Compose creates
 
 The internal request paths are:
 
-| Caller   | Target     | Address used inside Docker                     |
-| -------- | ---------- | ---------------------------------------------- |
-| Web      | API        | `http://api:3001/api/v1`                       |
-| API      | PostgreSQL | `postgresql://postgres:5432/hizmet`            |
-| API      | Keycloak   | `http://keycloak.localhost:8080/realms/hizmet` |
-| Keycloak | PostgreSQL | `jdbc:postgresql://postgres:5432/keycloak`     |
+| Caller  | Target     | Address used inside Docker          |
+| ------- | ---------- | ----------------------------------- |
+| Web     | API        | `http://api:3001/api/v1`            |
+| API     | PostgreSQL | `postgresql://postgres:5432/hizmet` |
+| API     | Zitadel    | `http://zitadel.localhost:8080`     |
+| Zitadel | PostgreSQL | `postgres:5432` (`zitadel` DB)      |
 
 PostgreSQL is not reachable from the web container through an application
 configuration path. Business data access is owned by the API.
@@ -525,7 +517,7 @@ volume does remove the PostgreSQL cluster data.
 ## Startup graph
 
 ```text
-postgres --healthy--> keycloak --started--+
+postgres --healthy--> zitadel --started--+
     |                                    |
     +--healthy--> api --healthy----------+--> web
 ```

@@ -276,12 +276,8 @@ One stay of a load inside a specific machine.
 | `laundry_machine_run_immutable_history` | `BEFORE DELETE`, row | raises `laundry history is immutable`                                                                                                |
 | `laundry_machine_run_guard_update`      | `BEFORE UPDATE`, row | only allows `IN_MACHINE → REMOVED` while setting `removed_at` / `removed_by_user_profile_id`; every other column must stay unchanged |
 
-| Child column (holds the reference) | Referenced column | Cardinality / note | Type        |
-| ---------------------------------- | ----------------- | ------------------ | ----------- |
-| `IN_MACHINE`                       | `REMOVED`         | one way, once      | Foreign key |
-
 Wallet link: starting or transferring a run writes a `HOLD` + `CAPTURE` pair
-with `reference_id = machine_run.id`.
+with `service_code = 'laundry-main'` and `reference_id = machine_run.id`.
 
 ---
 
