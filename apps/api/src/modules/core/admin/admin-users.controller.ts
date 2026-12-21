@@ -1,9 +1,9 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -13,6 +13,8 @@ import type { AuthenticatedRequest } from '../../../auth/authenticated-request';
 import { RequireRoles } from '../../../auth/roles.decorator';
 import { UserAdministrationService } from './user-administration.service';
 import { UserProvisioningService } from './user-provisioning.service';
+
+const identityUserIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 
 @RequireRoles('platform_admin')
 @Controller('admin/users')
@@ -34,12 +36,18 @@ export class AdminUsersController {
 
   @Patch(':userId/roles')
   updateUserRoles(
-    @Param('userId', ParseUUIDPipe) userId: string,
+    @Param('userId') userId: string,
     @Body() body: unknown,
     @Req() request: AuthenticatedRequest,
   ) {
+    const normalizedUserId = userId.trim();
+
+    if (!identityUserIdPattern.test(normalizedUserId)) {
+      throw new BadRequestException('Kullanıcı kimliği geçerli değil.');
+    }
+
     return this.userAdministration.updateRoles(
-      userId,
+      normalizedUserId,
       request.user.subject,
       body,
     );

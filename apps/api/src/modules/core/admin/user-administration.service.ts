@@ -7,15 +7,15 @@ import {
 } from '@nestjs/common';
 
 import {
-  KeycloakAdminError,
-  KeycloakAdminService,
-  type KeycloakUserAdministrationDetails,
-} from './keycloak-admin.service';
+  IdentityAdminProvider,
+  IdentityProviderError,
+  type IdentityUserDetails,
+} from './identity-admin.provider';
 import { parseUpdateUserRolesInput } from './update-user-roles.input';
 
 export interface AdminUserSummary {
   id: string;
-  keycloakSubject: string;
+  authSubject: string;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -27,18 +27,18 @@ export interface AdminUserSummary {
 export class UserAdministrationService {
   private readonly logger = new Logger(UserAdministrationService.name);
 
-  constructor(private readonly keycloak: KeycloakAdminService) {}
+  constructor(private readonly identityProvider: IdentityAdminProvider) {}
 
   async list(): Promise<AdminUserSummary[]> {
     try {
-      const users = await this.keycloak.listUserAdministrationDetails();
+      const users = await this.identityProvider.listUserAdministrationDetails();
 
       return users
         .filter((user) => user.initialPasswordChanged)
         .map((user) => this.toSummary(user));
     } catch (error) {
       this.logger.error(
-        'Kullanıcılar Keycloak üzerinden okunamadı.',
+        'Kullanıcılar kimlik sunucusu üzerinden okunamadı.',
         error instanceof Error ? error.stack : undefined,
       );
       throw new BadGatewayException('Kullanıcı listesi okunamadı.');
@@ -46,41 +46,43 @@ export class UserAdministrationService {
   }
 
   async updateRoles(
-    keycloakUserId: string,
+    identityUserId: string,
     actorSubject: string,
     rawInput: unknown,
   ): Promise<AdminUserSummary> {
     const roles = parseUpdateUserRolesInput(rawInput);
 
-    if (keycloakUserId === actorSubject && !roles.includes('platform_admin')) {
+    if (identityUserId === actorSubject && !roles.includes('platform_admin')) {
       throw new BadRequestException(
         'Kendi platform yöneticisi rolünüzü kaldıramazsınız.',
       );
     }
 
     try {
-      const user = await this.keycloak.replaceUserApplicationRoles(
-        keycloakUserId,
+      const user = await this.identityProvider.replaceUserApplicationRoles(
+        identityUserId,
         roles,
       );
       return this.toSummary(user);
     } catch (error) {
-      if (error instanceof KeycloakAdminError && error.status === 404) {
-        throw new NotFoundException('Kullanıcı Keycloak üzerinde bulunamadı.');
+      if (error instanceof IdentityProviderError && error.status === 404) {
+        throw new NotFoundException(
+          'Kullanıcı kimlik sunucusu üzerinde bulunamadı.',
+        );
       }
 
       this.logger.error(
-        `Kullanıcı rolleri Keycloak üzerinde güncellenemedi: ${keycloakUserId}`,
+        `Kullanıcı rolleri kimlik sunucusu üzerinde güncellenemedi: ${identityUserId}`,
         error instanceof Error ? error.stack : undefined,
       );
       throw new BadGatewayException('Kullanıcı rolleri güncellenemedi.');
     }
   }
 
-  private toSummary(user: KeycloakUserAdministrationDetails): AdminUserSummary {
+  private toSummary(user: IdentityUserDetails): AdminUserSummary {
     return {
       id: user.id,
-      keycloakSubject: user.id,
+      authSubject: user.id,
       phoneE164: user.username,
       firstName: user.firstName,
       lastName: user.lastName,
