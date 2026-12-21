@@ -10,7 +10,7 @@ metrics come from **Telegraf** and not from **cAdvisor**.
                        Docker Desktop VM
  +------------------------------------------------------------+
  |                                                            |
- |  hizmet-web   hizmet-api   hizmet-keycloak   hizmet-postgres
+ |  hizmet-web   hizmet-api   hizmet-zitadel    hizmet-postgres
  |      |            |              |                 |       |
  |      +------------+--------------+-----------------+       |
  |                   Docker Engine API                        |
@@ -20,7 +20,7 @@ metrics come from **Telegraf** and not from **cAdvisor**.
  |                      telegraf :9273  --+                   |
  |                                        |                   |
  |  postgres-exporter :9187  -------------+--> prometheus     |
- |  keycloak :9000 (/metrics) ------------+       :9090       |
+ |  zitadel :8080 (/debug/metrics) -------+       :9090       |
  |                                                  |         |
  |                                                  v         |
  |                                              grafana :3000 |
@@ -37,7 +37,8 @@ Reading the picture from left to right:
      running container (the same data `docker stats` prints).
    - `postgres-exporter` connects to PostgreSQL and turns internal statistics
      into metrics.
-   - `keycloak` serves its own metrics on its management port `9000`.
+   - `zitadel` serves its own Prometheus metrics at `/debug/metrics` on port
+     `8080`.
 2. **Prometheus** pulls ("scrapes") each source over HTTP every 15 seconds and
    stores the values in a time-series database.
 3. **Grafana** queries Prometheus and draws the dashboards.
@@ -52,13 +53,13 @@ The repository contains two independent Compose files:
 
 | File                      | Project name        | Contains                                                 |
 | ------------------------- | ------------------- | -------------------------------------------------------- |
-| `compose.yaml`            | `hizmet`            | `web`, `api`, `keycloak`, `postgres`                     |
+| `compose.yaml`            | `hizmet`            | `web`, `api`, `zitadel`, `postgres`                      |
 | `compose.monitoring.yaml` | `hizmet-monitoring` | `telegraf`, `postgres-exporter`, `prometheus`, `grafana` |
 
 They have separate lifecycles, which means the monitoring stack can be started,
 stopped, upgraded, or deleted without touching the application.
 
-To let Prometheus resolve the application's service names (`keycloak`) and the
+To let Prometheus resolve the application's service names (`zitadel`) and the
 exporter's target (`postgres`) by DNS, both projects share one Docker network.
 The application project creates it automatically (`<project>_default` →
 `hizmet_default`), and the monitoring project attaches to it as an **external**
@@ -141,5 +142,7 @@ they are reproducible: deleting the Grafana volume does not lose them.
    and `GET /info`) between Telegraf and the Docker socket.
 3. **Grafana credentials.** The admin password is required (`GRAFANA_ADMIN_PASSWORD`
    has no default) and is read from the git-ignored `.env` file.
-4. **Keycloak metrics.** Keycloak's management port `9000` is not published to the
-   host; it is reachable only from inside the Docker network.
+4. **Zitadel metrics.** Prometheus scrapes `zitadel:8080/debug/metrics` over the
+   private Docker network. Because port `8080` is also published for browser
+   login in local development, restrict `/debug/metrics` at your reverse proxy
+   before deploying to a shared or production host.

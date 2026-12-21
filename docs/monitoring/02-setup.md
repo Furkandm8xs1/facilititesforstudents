@@ -28,7 +28,7 @@ period.
 docker compose ps
 ```
 
-Expected: the four application services (`api`, `keycloak`, `postgres`, `web`)
+Expected: the four application services (`api`, `zitadel`, `postgres`, `web`)
 are listed as `running`, and `api`, `postgres`, `web` are `healthy`.
 
 Then verify that the shared network exists:
@@ -50,39 +50,39 @@ If the network is missing, start the application first:
 docker compose up -d
 ```
 
-## Step 2 — Enable Keycloak metrics
+## Step 2 — Enable Zitadel metrics
 
-Keycloak exposes Prometheus metrics only when `KC_METRICS_ENABLED` is set. This
-is the single change to the application's [`compose.yaml`](../../compose.yaml):
+Zitadel exposes Prometheus metrics on `/debug/metrics` only when
+`ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE` is set to `prometheus`. This is
+the single change to the application's [`compose.yaml`](../../compose.yaml):
 
 ```yaml
-keycloak:
+zitadel:
   environment:
-    KC_HEALTH_ENABLED: 'true'
-    KC_METRICS_ENABLED: 'true' # added for monitoring
+    ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE: prometheus # added for monitoring
 ```
 
 Environment variables are read at container creation, so the container must be
 **recreated** (a plain restart is not enough):
 
 ```bash
-docker compose up -d keycloak
+docker compose up -d zitadel
 ```
 
 Expected output (abridged):
 
 ```text
  ✔ Container hizmet-postgres-1 Healthy
- ✔ Container hizmet-keycloak-1 Recreated
- ✔ Container hizmet-keycloak-1 Started
+ ✔ Container hizmet-zitadel-1  Recreated
+ ✔ Container hizmet-zitadel-1  Started
 ```
 
 > [!WARNING]
-> Recreating Keycloak restarts it for roughly 30–60 seconds. Active login
-> sessions may be interrupted. Do this outside of a demo or an exam window.
+> Recreating Zitadel restarts it briefly. Active login requests may be
+> interrupted. Do this outside of a demo or an exam window.
 
-Keycloak needs about a minute to become ready. Until then Prometheus reports
-the `keycloak` target as `DOWN`.
+Wait a few seconds for Zitadel to finish starting. Until then Prometheus reports
+the `zitadel` target as `DOWN`.
 
 ## Step 3 — Configure Grafana credentials
 
@@ -170,12 +170,12 @@ curl -s localhost:9273/metrics | grep -E '^docker_container_mem_usage\{' | cut -
 ```
 
 Expected: one line per running container, each containing a `container_name`
-label such as `hizmet-api-1`, `hizmet-web-1`, `hizmet-keycloak-1`, or
+label such as `hizmet-api-1`, `hizmet-web-1`, `hizmet-zitadel-1`, or
 `hizmet-postgres-1`, and ending with a byte value:
 
 ```text
 docker_container_mem_usage{com_docker_compose_service="api",container_id="48fb...",container_name="hizmet-api-1",...} 6.1e+07
-docker_container_mem_usage{com_docker_compose_service="keycloak",...,container_name="hizmet-keycloak-1",...} 7.03000576e+08
+docker_container_mem_usage{com_docker_compose_service="zitadel",...,container_name="hizmet-zitadel-1",...} 2.55e+08
 ```
 
 An empty result means Telegraf cannot read the Docker socket; check
@@ -199,7 +199,7 @@ Expected output (four targets, all up):
 "health":"up"
 ```
 
-In the web UI the targets are: `keycloak`, `postgres`, `prometheus`, `telegraf`,
+In the web UI the targets are: `zitadel`, `postgres`, `prometheus`, `telegraf`,
 each with state **UP**.
 
 Test the same query the dashboard uses:
@@ -254,7 +254,7 @@ Metric history is preserved because `down` does not delete volumes.
 ## Checklist
 
 - [ ] `docker network ls` shows `hizmet_default`
-- [ ] Keycloak was recreated after adding `KC_METRICS_ENABLED`
+- [ ] Zitadel was recreated after adding `ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
 - [ ] `.env` contains `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`
 - [ ] `docker compose -f compose.monitoring.yaml ps` lists four services as `Up`
 - [ ] All four Prometheus targets are `UP`

@@ -148,7 +148,7 @@ docker compose -f compose.monitoring.yaml down -v
 docker compose down            # application only; monitoring keeps running
 ```
 
-While the application is stopped, Prometheus reports the `keycloak` target as
+While the application is stopped, Prometheus reports the `zitadel` target as
 `DOWN` and Telegraf no longer sees the application containers. This is
 expected. Stopping the application with `docker compose down` removes the
 `hizmet_default` network only when no other container uses it; with monitoring
