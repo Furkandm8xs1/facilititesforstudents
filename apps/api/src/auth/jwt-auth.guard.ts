@@ -7,9 +7,20 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import type { AuthenticatedRequest } from './authenticated-request';
-import { KeycloakJwtService } from './keycloak-jwt.service';
+import type { IncomingAuthRequest } from './authenticated-request';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { TokenVerifier } from './token-verifier';
+
+function extractBearerToken(
+  authorization: string | string[] | undefined,
+): string | null {
+  if (typeof authorization !== 'string') {
+    return null;
+  }
+
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization.trim());
+  return match ? match[1] : null;
+}
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -17,7 +28,7 @@ export class JwtAuthGuard implements CanActivate {
 
   constructor(
     private readonly reflector: Reflector,
-    private readonly keycloakJwt: KeycloakJwtService,
+    private readonly tokenVerifier: TokenVerifier,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -30,15 +41,15 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const authorization = request.headers.authorization;
+    const request = context.switchToHttp().getRequest<IncomingAuthRequest>();
+    const token = extractBearerToken(request.headers.authorization);
 
-    if (!authorization?.startsWith('Bearer ')) {
+    if (!token) {
       throw new UnauthorizedException('Geçerli bir erişim belirteci gerekli.');
     }
 
     try {
-      request.user = await this.keycloakJwt.verify(authorization.slice(7));
+      request.user = await this.tokenVerifier.verify(token);
       return true;
     } catch (error) {
       this.logger.warn(
