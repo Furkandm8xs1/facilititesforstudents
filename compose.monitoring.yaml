@@ -1,7 +1,7 @@
 # İzleme stack'i: Telegraf + Prometheus + Grafana + postgres-exporter
 #
 # Uygulama stack'inden (compose.yaml) bağımsız çalışır, ama onun network'üne
-# (hizmet_default) bağlanır; böylece Prometheus `api`, `keycloak`, `postgres`
+# (hizmet_default) bağlanır; böylece Prometheus `api`, `zitadel`, `postgres`
 # servislerine isimleriyle erişebilir.
 #
 # Başlatma:  docker compose -f compose.monitoring.yaml up -d

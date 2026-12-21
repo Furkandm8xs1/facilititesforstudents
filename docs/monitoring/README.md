@@ -15,7 +15,7 @@ The canonical configuration files are:
 - [`infra/monitoring/prometheus/prometheus.yml`](../../infra/monitoring/prometheus/prometheus.yml)
 - [`infra/monitoring/telegraf/telegraf.conf`](../../infra/monitoring/telegraf/telegraf.conf)
 - [`infra/monitoring/grafana/`](../../infra/monitoring/grafana) (provisioning and dashboards)
-- [`compose.yaml`](../../compose.yaml) (only one line changed: `KC_METRICS_ENABLED`)
+- [`compose.yaml`](../../compose.yaml) (only one line changed: `ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE`)
 
 All commands in this guide are executed from the **repository root**.
 
@@ -28,8 +28,9 @@ All commands in this guide are executed from the **repository root**.
 | `prometheus`        | `prom/prometheus:v3.5.0`                        | Scrapes all metric sources every 15 s and stores them for 15 days      |
 | `grafana`           | `grafana/grafana:12.2.0`                        | Visualizes the metrics; the dashboard is provisioned automatically     |
 
-Keycloak is also scraped. It exposes its own Prometheus endpoint once
-`KC_METRICS_ENABLED=true` is set.
+Zitadel is also scraped. It exposes its own Prometheus endpoint at
+`/debug/metrics` once `ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`
+is set.
 
 ## Endpoints
 

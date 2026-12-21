@@ -30,7 +30,7 @@ networks:
   project never removes containers of the other.
 - The `hizmet` network is declared `external` because it is owned by the
   application project. Services are attached with `networks: [hizmet]`, which
-  allows them to reach `keycloak:9000` and `postgres:5432` by service name.
+  allows them to reach `zitadel:8080` and `postgres:5432` by service name.
 
 ### `telegraf`
 
@@ -206,18 +206,18 @@ scrape_configs:
     static_configs:
       - targets: ['postgres-exporter:9187']
 
-  - job_name: keycloak
-    metrics_path: /metrics
+  - job_name: zitadel
+    metrics_path: /debug/metrics
     static_configs:
-      - targets: ['keycloak:9000']
+      - targets: ['zitadel:8080']
 ```
 
-| Job          | Target                   | Notes                                                                                                        |
-| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `prometheus` | `localhost:9090`         | Prometheus monitors itself.                                                                                  |
-| `telegraf`   | `telegraf:9273`          | Container CPU/RAM/network/disk.                                                                              |
-| `postgres`   | `postgres-exporter:9187` | PostgreSQL internals.                                                                                        |
-| `keycloak`   | `keycloak:9000`          | Keycloak 26 serves metrics on the **management port 9000**, not on 8080. Requires `KC_METRICS_ENABLED=true`. |
+| Job          | Target                   | Notes                                                                                                                       |
+| ------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `prometheus` | `localhost:9090`         | Prometheus monitors itself.                                                                                                 |
+| `telegraf`   | `telegraf:9273`          | Container CPU/RAM/network/disk.                                                                                             |
+| `postgres`   | `postgres-exporter:9187` | PostgreSQL internals.                                                                                                       |
+| `zitadel`    | `zitadel:8080`           | Zitadel exposes Prometheus metrics at `/debug/metrics`. Requires `ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE=prometheus`. |
 
 A commented-out `hizmet-api` job is kept in the file as a placeholder for the
 next phase (application metrics from the NestJS API).

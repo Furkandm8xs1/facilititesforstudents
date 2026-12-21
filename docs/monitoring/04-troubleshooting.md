@@ -12,7 +12,7 @@ because it explains why the stack uses Telegraf.
 | 2   | cAdvisor registers no containers                    | Docker Desktop's containerd image store is unsupported by cAdvisor |
 | 3   | cAdvisor cannot reach `docker.sock`                 | Socket was not available through the `/var/run` directory mount    |
 | 4   | Telegraf: `permission denied` on `docker.sock`      | The image entrypoint drops root privileges                         |
-| 5   | Keycloak target is `DOWN` with HTTP 404             | Metrics were not enabled in the running container                  |
+| 5   | Zitadel target is `DOWN` with HTTP 404              | Metrics exporter was not enabled in the running container          |
 | 6   | `telegraf.conf` existed as a directory              | Docker creates a directory for a missing bind-mount source         |
 | 7   | Other errors to expect                              | Missing network, missing password, busy ports                      |
 
@@ -24,7 +24,7 @@ because it explains why the stack uses Telegraf.
 
 After the first startup Grafana worked, the Postgres panel showed lines, and the
 "scrape targets" panel showed `cadvisor UP`, `postgres UP`, `prometheus UP`,
-`keycloak DOWN`. But all CPU, RAM, and network panels said **No data**.
+`zitadel DOWN`. But all CPU, RAM, and network panels said **No data**.
 
 ### Diagnosis
 
@@ -300,39 +300,40 @@ Expected: no `permission denied` lines and a line like
 
 ---
 
-## Problem 5: Keycloak target `DOWN` with HTTP 404
+## Problem 5: Zitadel target `DOWN` with HTTP 404
 
 ### Symptom
 
 In the Prometheus UI (`/targets`):
 
 ```text
-keycloak   http://keycloak:9000/metrics   DOWN
+zitadel   http://zitadel:8080/debug/metrics   DOWN
 Error scraping target: server returned HTTP status 404 Not Found
 ```
 
 ### Diagnosis
 
-A **404** (not "connection refused") is informative: something _was_ listening
-on port `9000` and answered, but it had no `/metrics` page. Keycloak 26 serves
-`/health` and `/metrics` on a separate **management port** (`9000`). The port
-was already open because `KC_HEALTH_ENABLED=true`, but metrics were not enabled.
+A **404** (not "connection refused") is informative: Zitadel _was_ listening on
+port `8080` (for example `/debug/healthz` returned `200 OK`), but `/debug/metrics`
+was not registered because the Prometheus metric exporter was disabled.
 
 ### Cause
 
-`KC_METRICS_ENABLED: 'true'` had been added to [`compose.yaml`](../../compose.yaml),
-but the running container had not been **recreated**. Environment variables are
-read only when a container is created; editing the file does not change a
-running container.
+In Zitadel v4, `Instrumentation.Metric.Exporter.Type` defaults to `none`. Either
+`ZITADEL_INSTRUMENTATION_METRIC_EXPORTER_TYPE: prometheus` was missing from
+[`compose.yaml`](../../compose.yaml), or the container had not been
+**recreated** after adding it. Environment variables are read only when a
+container is created; editing the file does not change a running container.
 
 ### Resolution
 
 ```bash
-docker compose up -d keycloak
+docker compose up -d zitadel
 ```
 
-Compose detects the changed configuration and recreates only that service.
-After Keycloak became ready (≈ 30–60 s) the target turned `UP`.
+Compose detects the changed configuration and recreates only that service. Once
+Zitadel finishes starting, `/debug/metrics` returns `200 OK` and the target turns
+`UP`.
 
 ---
 
