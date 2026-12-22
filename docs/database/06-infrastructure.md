@@ -1,6 +1,6 @@
-# Infrastructure — `public` and `audit` Schemas
+# Infrastructure — `public` Schema and Audit Trail
 
-These schemas hold no business data.
+The `public` schema holds no business data — only migration bookkeeping.
 
 ## `public.schema_migration`
 
@@ -10,7 +10,7 @@ migration file. It records which migration files have already been applied.
 
 | Column       | Type          | Null | Default | Constraints / notes            |
 | ------------ | ------------- | ---- | ------- | ------------------------------ |
-| `filename`   | `text`        | no   |         | **PK**; e.g. `007_laundry.sql` |
+| `filename`   | `text`        | no   |         | **PK**; e.g. `005_laundry.sql` |
 | `applied_at` | `timestamptz` | no   | `now()` |                                |
 
 ### Relationships
@@ -20,7 +20,7 @@ None. The table has no foreign keys and nothing references it.
 ```mermaid
 erDiagram
     SCHEMA_MIGRATION {
-        text filename PK "e.g. 007_laundry.sql"
+        text filename PK "e.g. 005_laundry.sql"
         timestamptz applied_at
     }
 ```
@@ -45,16 +45,14 @@ The runner sorts `apps/api/migrations/*.sql` by filename, skips names already
 present here, runs each new file in its own transaction and inserts its
 filename only after the SQL succeeds.
 
-## `audit` schema
+## Audit history by domain
 
-Created by [`001_core.sql`](../../apps/api/migrations/001_core.sql) and by the
-container init script
-[`infra/postgres/init/001-create-databases.sql`](../../infra/postgres/init/001-create-databases.sql),
-but it currently contains **no tables**. Audit history is instead kept next to
-each domain in immutable event tables:
+Audit history is kept next to each domain in immutable or guarded tables rather
+than a separate central `audit` schema:
 
-| Domain  | Audit table                                                   |
-| ------- | ------------------------------------------------------------- |
-| Wallet  | `wallet.ledger_entry`                                         |
-| Canteen | `canteen.product_event`, `canteen.order_event`                |
-| Laundry | `laundry.load_event` (plus the guarded `laundry.machine_run`) |
+| Domain     | Audit table                                                   |
+| ---------- | ------------------------------------------------------------- |
+| Wallet     | `wallet.ledger_entry`                                         |
+| Canteen    | `canteen.product_event`, `canteen.order_event`                |
+| Tea & Cafe | `tea_cafe.brew` (one-way soft-delete guarded by triggers)     |
+| Laundry    | `laundry.load_event` (plus the guarded `laundry.machine_run`) |

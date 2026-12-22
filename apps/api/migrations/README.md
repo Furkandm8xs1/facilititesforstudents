@@ -1,30 +1,21 @@
 # Database Migrations
 
-Migrations are immutable, ordered SQL files executed by
+Migrations are ordered SQL files executed by
 [`../scripts/migrate.ts`](../scripts/migrate.ts). Applied filenames are recorded
 in `public.schema_migration`.
 
 ## Migration history
 
-| File                                                                       | Main changes                                                                                                                                              |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`001_core.sql`](./001_core.sql)                                           | Enables `pgcrypto`; creates `core`, `wallet`, `canteen`, and `audit` schemas; creates user profiles and service units; seeds `canteen-main`               |
-| [`002_wallet.sql`](./002_wallet.sql)                                       | Creates wallet accounts and immutable ledger entries; adds indexes; creates a wallet automatically for every profile                                      |
-| [`003_canteen_catalog.sql`](./003_canteen_catalog.sql)                     | Creates canteen stores, products, product events, catalog constraints, and product-event immutability                                                     |
-| [`004_canteen_orders.sql`](./004_canteen_orders.sql)                       | Introduces orders, immutable price/name snapshots, events, initial workflow fields, and order indexes                                                     |
-| [`005_simplify_canteen_orders.sql`](./005_simplify_canteen_orders.sql)     | Converts pending orders to immediate capture, removes acceptance/rejection states, drops the delivery code, and installs the simplified status constraint |
-| [`006_tea_cafe.sql`](./006_tea_cafe.sql)                                   | Adds the Tea & Cafe service unit and timed brew records                                                                                                   |
-| [`007_laundry.sql`](./007_laundry.sql)                                     | Adds fixed-machine laundry tariffs, loads, price-snapshotted runs, immutable events, occupancy constraints, and idempotency                               |
-| [`008_laundry_run_history_guard.sql`](./008_laundry_run_history_guard.sql) | Restricts machine-run updates to the one-way in-machine to removed transition                                                                             |
-| [`009_laundry_run_timing.sql`](./009_laundry_run_timing.sql)               | Adds the fixed 150-second machine duration, expected finish time, and immutable timing snapshots                                                          |
-| [`010_laundry_fixed_duration.sql`](./010_laundry_fixed_duration.sql)       | Enforces the 150-second duration at the database boundary                                                                                                 |
-| [`011_laundry_run_duration.sql`](./011_laundry_run_duration.sql)           | Changes every machine run to 2 hours 30 minutes and recalculates existing expected finish times                                                           |
-| [`012_provider_agnostic_subject.sql`](./012_provider_agnostic_subject.sql) | Widens `core.user_profile.keycloak_subject` from `uuid` to `text` so non-UUID OIDC subjects (Zitadel IDs) are supported                                   |
-| [`013_rename_subject_column.sql`](./013_rename_subject_column.sql)         | Renames `core.user_profile.keycloak_subject` to `auth_subject`                                                                                            |
+The initial development history (formerly 15 incremental files) was consolidated
+into five domain-aligned baseline migrations — one per schema:
 
-The fourth migration describes the original order design. The fifth migration
-is intentionally separate because migration history must show how an existing
-database moved to the current design.
+| File                                         | Main changes                                                                                                                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`001_core.sql`](./001_core.sql)             | Enables `pgcrypto`; creates `core`, `wallet`, and `canteen` schemas; creates `core.user_profile` (with `auth_subject`, `email`, `student_code`, `entry_year`, `student_id`, and unique indexes) and `core.service_unit` (including `TEA_CAFE`); seeds `canteen-main` |
+| [`002_wallet.sql`](./002_wallet.sql)         | Creates `wallet.account` and immutable `wallet.ledger_entry`; adds indexes; creates a wallet automatically for every profile via trigger                                                                        |
+| [`003_canteen.sql`](./003_canteen.sql)       | Creates `canteen.store` (`canteen-main` visible and open for ordering), `canteen.product`, `canteen.product_event`, `canteen.customer_order`, `canteen.order_item`, `canteen.order_event`, indexes, and immutability triggers |
+| [`004_tea_cafe.sql`](./004_tea_cafe.sql)     | Creates the `tea_cafe` schema, seeds `tea-cafe-main`, creates `tea_cafe.brew` with soft-delete consistency checks (supporting both user and 10-hour system soft deletes), and installs delete/update guard triggers |
+| [`005_laundry.sql`](./005_laundry.sql)       | Creates the `laundry` schema, seeds `laundry-main`, creates `laundry.tariff`, `laundry.load`, `laundry.machine_run` (fixed 2h 30m / 9000 s duration), `laundry.load_event`, occupancy indexes, and immutability/update guard triggers |
 
 ## Applying migrations
 
@@ -44,15 +35,32 @@ The runner:
 6. Records the filename only after the SQL succeeds.
 7. Rolls back the complete file on failure.
 
+## Existing local databases after consolidation
+
+The five baseline migrations use idempotent DDL (`IF NOT EXISTS`, `CREATE OR
+REPLACE FUNCTION`, `DROP TRIGGER IF EXISTS`) so an already up-to-date local
+database can apply `003_canteen.sql`, `004_tea_cafe.sql`, and `005_laundry.sql`
+without failing on existing tables.
+
+- **Cleanest reset (development only — wipes PostgreSQL & Zitadel data):**
+  ```bash
+  docker compose down -v && docker compose up -d --build
+  ```
+- **Keep existing local data:** If your database was already on the previous
+  `015_student_code_and_id.sql`, simply running `npm run db:migrate` (or
+  restarting `api`) will apply the new baseline filenames idempotently and
+  install the `tea_cafe.brew` soft-delete guards. You can optionally prune old
+  filenames from `public.schema_migration` afterward.
+
 ## Adding a migration
 
 1. Never edit a migration that may already be applied outside your local
    database.
-2. Create the next zero-padded filename, for example `014_feature_name.sql`.
+2. Create the next zero-padded filename, for example `006_feature_name.sql`.
 3. Make the migration safe for current production data, not only an empty
    database.
 4. Add constraints and indexes alongside the new data model.
 5. Preserve financial and audit history; do not update/delete immutable ledger
    or event rows.
 6. Run migration, tests, lint, and build.
-7. Update this file and the affected module README.
+7. Update this file and the affected module/database docs.

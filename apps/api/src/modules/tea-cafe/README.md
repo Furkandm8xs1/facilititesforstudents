@@ -10,6 +10,9 @@ users. Every authenticated user can create and remove brew records.
 - Multiple brews can remain visible at the same time.
 - Deleting a brew is a soft delete so its creator and deletion metadata remain
   available for audit purposes.
+- Brews older than 10 hours are automatically soft-deleted by a background
+  cleanup job (`deleted_by_user_profile_id = NULL`); database triggers prevent
+  hard deletes and post-creation mutations.
 - The database stores both `started_at` and `ready_at`; clients never calculate
   the authoritative ready time themselves.
 

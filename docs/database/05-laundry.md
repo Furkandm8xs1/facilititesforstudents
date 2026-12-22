@@ -1,12 +1,6 @@
 # `laundry` Schema — Tariffs, Loads and Machine Runs
 
-Created by [`007_laundry.sql`](../../apps/api/migrations/007_laundry.sql) and
-refined by:
-
-- [`008_laundry_run_history_guard.sql`](../../apps/api/migrations/008_laundry_run_history_guard.sql) — one-way run updates
-- [`009_laundry_run_timing.sql`](../../apps/api/migrations/009_laundry_run_timing.sql) — `duration_seconds`, `ready_at`
-- [`010_laundry_fixed_duration.sql`](../../apps/api/migrations/010_laundry_fixed_duration.sql) — fixed duration check
-- [`011_laundry_run_duration.sql`](../../apps/api/migrations/011_laundry_run_duration.sql) — duration set to 2 h 30 min (9000 s)
+Created by [`005_laundry.sql`](../../apps/api/migrations/005_laundry.sql).
 
 A **load** is one customer's batch of clothes. While it is active it passes
 through one or more **machine runs** (wash, then dry, or a transfer to another

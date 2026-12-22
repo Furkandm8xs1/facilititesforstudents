@@ -65,8 +65,11 @@ npm run docker:up
 ```
 
 The API container automatically runs all pending database migrations before it
-starts NestJS. Migrations are recorded in `public.schema_migration`, so already
-applied migrations are skipped on later container starts.
+starts NestJS. The schema is organized into five domain-aligned baseline
+migrations (`001_core.sql` through `005_laundry.sql`; see
+[apps/api/migrations/README.md](apps/api/migrations/README.md)). Applied
+filenames are recorded in `public.schema_migration`, so already applied
+migrations are skipped on later container starts.
 
 Check the result:
 

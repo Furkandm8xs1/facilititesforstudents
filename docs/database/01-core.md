@@ -1,13 +1,9 @@
 # `core` Schema — Users and Service Units
 
-Created by [`001_core.sql`](../../apps/api/migrations/001_core.sql); the
-`service_unit.kind` list was extended in
-[`006_tea_cafe.sql`](../../apps/api/migrations/006_tea_cafe.sql), and
-`user_profile.auth_subject` was widened to `text` and renamed from
-`keycloak_subject` in
-[`012_provider_agnostic_subject.sql`](../../apps/api/migrations/012_provider_agnostic_subject.sql)
-and
-[`013_rename_subject_column.sql`](../../apps/api/migrations/013_rename_subject_column.sql).
+Created by [`001_core.sql`](../../apps/api/migrations/001_core.sql); service
+units for Tea & Cafe and Laundry are seeded in
+[`004_tea_cafe.sql`](../../apps/api/migrations/004_tea_cafe.sql) and
+[`005_laundry.sql`](../../apps/api/migrations/005_laundry.sql).
 
 These tables are the hubs of the whole database. Almost every other table
 references `core.user_profile` (who owns / who acted) or `core.service_unit`
@@ -15,11 +11,10 @@ references `core.user_profile` (who owns / who acted) or `core.service_unit`
 
 ## At a glance
 
-| Table                          | Role in the system       | Rows are…                                   | Approx. volume                  |
-| ------------------------------ | ------------------------ | ------------------------------------------- | ------------------------------- |
-| `core.user_profile`            | **Entity** – a person    | created on admin provisioning, never purged | one per Zitadel user            |
-| `core.service_unit`            | **Entity** – a service   | seeded by migrations                        | a handful (canteen, laundry, …) |
-| `core.user_service_assignment` | **Association** (bridge) | reserved for per-unit roles                 | user × service unit × role      |
+| Table               | Role in the system     | Rows are…                                   | Approx. volume                  |
+| ------------------- | ---------------------- | ------------------------------------------- | ------------------------------- |
+| `core.user_profile` | **Entity** – a person  | created on admin provisioning, never purged | one per Zitadel user            |
+| `core.service_unit` | **Entity** – a service | seeded by migrations                        | a handful (canteen, laundry, …) |
 
 **Why two hubs?** Almost every row must answer two questions: _"who did this /
 who owns this?"_ → `user_profile`, and _"which service is this about?"_ →
@@ -33,15 +28,16 @@ symbols: `||` exactly one, `o|` zero or one, `o{` zero or many, `|{` one or many
 
 ```mermaid
 erDiagram
-    USER_PROFILE ||--o{ USER_SERVICE_ASSIGNMENT : "is assigned"
-    SERVICE_UNIT ||--o{ USER_SERVICE_ASSIGNMENT : "has staff"
-
     USER_PROFILE {
         uuid id PK
         text auth_subject UK "OIDC sub claim (Zitadel user ID)"
+        text email UK "nullable, unique lower(email)"
         text phone_e164 UK "E.164 phone number"
         text first_name
         text last_name
+        integer student_code UK "nullable, 1-170, unique while active"
+        smallint entry_year "nullable, 2000-2100"
+        text student_id UK "nullable, historical unique ID"
         text status "ACTIVE, SUSPENDED, DEPARTED"
         timestamptz created_at
         timestamptz updated_at
@@ -55,27 +51,7 @@ erDiagram
         boolean active
         timestamptz created_at
     }
-
-    USER_SERVICE_ASSIGNMENT {
-        uuid user_profile_id PK, FK
-        uuid service_unit_id PK, FK
-        text role_code PK
-        timestamptz created_at
-    }
 ```
-
-### Reading the diagram
-
-| Relationship                                     | Cardinality | Meaning                                                                          |
-| ------------------------------------------------ | ----------- | -------------------------------------------------------------------------------- |
-| `user_profile` → `user_service_assignment`       | 1 : N       | A user may hold many (unit, role) pairs, or none at all.                         |
-| `service_unit` → `user_service_assignment`       | 1 : N       | A service unit may have many staff members, or none yet.                         |
-| `user_profile` ↔ `service_unit` (through bridge) | M : N       | The bridge resolves the many-to-many; its composite PK prevents duplicate roles. |
-
-| Child column (holds the reference)             | Referenced column      | Cardinality / note | Type        |
-| ---------------------------------------------- | ---------------------- | ------------------ | ----------- |
-| `core.user_service_assignment.user_profile_id` | `core.user_profile.id` | N : 1              | Foreign key |
-| `core.user_service_assignment.service_unit_id` | `core.service_unit.id` | N : 1              | Foreign key |
 
 ### Lifecycle of a user profile
 
@@ -121,16 +97,28 @@ stateDiagram-v2
 
 Application-side profile of a person who signs in through Zitadel.
 
-| Column         | Type          | Null | Default             | Constraints / notes                                 |
-| -------------- | ------------- | ---- | ------------------- | --------------------------------------------------- |
-| `id`           | `uuid`        | no   | `gen_random_uuid()` | **PK**                                              |
-| `auth_subject` | `text`        | no   |                     | `UNIQUE`; OIDC `sub` claim (Zitadel user ID)        |
-| `phone_e164`   | `text`        | no   |                     | `UNIQUE`; must match `^\+[1-9][0-9]{7,14}$` (E.164) |
-| `first_name`   | `text`        | no   |                     | must not be blank                                   |
-| `last_name`    | `text`        | no   |                     | must not be blank                                   |
-| `status`       | `text`        | no   | `'ACTIVE'`          | `ACTIVE`, `SUSPENDED`, `DEPARTED`                   |
-| `created_at`   | `timestamptz` | no   | `now()`             |                                                     |
-| `updated_at`   | `timestamptz` | no   | `now()`             |                                                     |
+| Column         | Type          | Null | Default             | Constraints / notes                                               |
+| -------------- | ------------- | ---- | ------------------- | ----------------------------------------------------------------- |
+| `id`           | `uuid`        | no   | `gen_random_uuid()` | **PK**                                                            |
+| `auth_subject` | `text`        | no   |                     | `UNIQUE`; OIDC `sub` claim (Zitadel user ID)                      |
+| `email`        | `text`        | yes  |                     | `UNIQUE` on `lower(email)` when present                           |
+| `phone_e164`   | `text`        | no   |                     | `UNIQUE`; must match `^\+[1-9][0-9]{7,14}$` (E.164)               |
+| `first_name`   | `text`        | no   |                     | must not be blank                                                 |
+| `last_name`    | `text`        | no   |                     | must not be blank                                                 |
+| `student_code` | `integer`     | yes  |                     | 1–170; partial `UNIQUE` while `status <> 'DEPARTED'`              |
+| `entry_year`   | `smallint`    | yes  |                     | 2000–2100                                                         |
+| `student_id`   | `text`        | yes  |                     | 3–16 chars after trim; globally `UNIQUE` when present             |
+| `status`       | `text`        | no   | `'ACTIVE'`          | `ACTIVE`, `SUSPENDED`, `DEPARTED`                                 |
+| `created_at`   | `timestamptz` | no   | `now()`             |                                                                   |
+| `updated_at`   | `timestamptz` | no   | `now()`             |                                                                   |
+
+**Indexes**
+
+| Index                                  | Columns          | Notes                                              |
+| -------------------------------------- | ---------------- | -------------------------------------------------- |
+| `user_profile_email_lower_idx`         | `(lower(email))` | `UNIQUE`, partial: `email IS NOT NULL`             |
+| `user_profile_active_student_code_idx` | `(student_code)` | `UNIQUE`, partial: `status <> 'DEPARTED'` not null |
+| `user_profile_student_id_idx`          | `(student_id)`   | `UNIQUE`, partial: `student_id IS NOT NULL`        |
 
 **Triggers**
 
@@ -161,27 +149,12 @@ A physical service the organisation operates (canteen, laundry, tea & cafe…).
 | `code`          | `name`      | `kind`     | Seeded by          |
 | --------------- | ----------- | ---------- | ------------------ |
 | `canteen-main`  | Ana Kantin  | `CANTEEN`  | `001_core.sql`     |
-| `tea-cafe-main` | Tea & Cafe  | `TEA_CAFE` | `006_tea_cafe.sql` |
-| `laundry-main`  | Çamaşırhane | `LAUNDRY`  | `007_laundry.sql`  |
+| `tea-cafe-main` | Tea & Cafe  | `TEA_CAFE` | `004_tea_cafe.sql` |
+| `laundry-main`  | Çamaşırhane | `LAUNDRY`  | `005_laundry.sql`  |
 
 The `code` values are also written into `wallet.ledger_entry.service_code`.
 
----
-
-## `core.user_service_assignment`
-
-Bridge table that assigns a role to a user inside a service unit.
-
-| Column            | Type          | Null | Default | Constraints / notes                            |
-| ----------------- | ------------- | ---- | ------- | ---------------------------------------------- |
-| `user_profile_id` | `uuid`        | no   |         | **PK (part)**, **FK** → `core.user_profile.id` |
-| `service_unit_id` | `uuid`        | no   |         | **PK (part)**, **FK** → `core.service_unit.id` |
-| `role_code`       | `text`        | no   |         | **PK (part)**; free text role name             |
-| `created_at`      | `timestamptz` | no   | `now()` |                                                |
-
-Primary key: `(user_profile_id, service_unit_id, role_code)`.
-
 > [!NOTE]
-> The current API modules do not read or write this table. Authorization roles
-> (`laundry_manager`, `laundry_operator`, …) come from Zitadel token claims.
-> The table is reserved for per-unit role assignment.
+> Authorization roles (`platform_admin`, `canteen_manager`, `laundry_operator`,
+> …) are managed in Zitadel project grants and verified from OIDC token claims
+> rather than stored in PostgreSQL.

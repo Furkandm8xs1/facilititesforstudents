@@ -63,7 +63,8 @@ export class TeaCafeRepository {
 
   async deleteExpiredBrews(): Promise<void> {
     await this.postgres.query(
-      `DELETE FROM tea_cafe.brew
+      `UPDATE tea_cafe.brew
+      SET deleted_at = now()
       WHERE deleted_at IS NULL
         AND started_at <= now() - INTERVAL '10 hours'`,
     );
