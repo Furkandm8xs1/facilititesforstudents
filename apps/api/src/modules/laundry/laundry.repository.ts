@@ -26,6 +26,9 @@ interface ServiceRow extends QueryResultRow {
 
 interface CustomerRow extends QueryResultRow {
   user_profile_id: string;
+  student_code: number | null;
+  student_id: string | null;
+  email: string | null;
   phone_e164: string;
   first_name: string;
   last_name: string;
@@ -52,6 +55,9 @@ interface RunRow extends QueryResultRow {
 interface LoadRow extends QueryResultRow {
   id: string;
   owner_user_profile_id: string;
+  student_code: number | null;
+  student_id: string | null;
+  email: string | null;
   phone_e164: string;
   first_name: string;
   last_name: string;
@@ -84,6 +90,13 @@ export interface RunView {
   durationSeconds: number;
   readyAt: string;
   removedAt: string | null;
+}
+
+function escapeLike(value: string) {
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_');
 }
 
 function isUniqueViolation(error: unknown) {
@@ -163,21 +176,48 @@ export class LaundryRepository {
     };
   }
 
-  async searchCustomers(phonePrefix: string) {
+  async searchCustomers(query: string) {
+    const isStudentCode =
+      /^[1-9][0-9]{0,2}$/.test(query) && Number.parseInt(query, 10) <= 170;
+
+    if (isStudentCode) {
+      const code = Number.parseInt(query, 10);
+      const result = await this.postgres.query<CustomerRow>(
+        `${this.customerSelect()}
+        WHERE profile.status = 'ACTIVE'
+          AND profile.student_code = $1
+        ORDER BY profile.first_name, profile.last_name
+        LIMIT 20`,
+        [code],
+      );
+      return result.rows.map(this.customerView);
+    }
+
+    const textPattern = `%${escapeLike(query)}%`;
+    const phonePattern = `%${escapeLike(query.replace(/\s+/g, ''))}%`;
     const result = await this.postgres.query<CustomerRow>(
       `${this.customerSelect()}
-      WHERE profile.phone_e164 LIKE $1 || '%'
-        AND profile.status = 'ACTIVE'
-      ORDER BY profile.phone_e164
+      WHERE profile.status = 'ACTIVE'
+        AND (
+          profile.student_id = $1
+          OR concat_ws(' ', profile.first_name, profile.last_name) ILIKE $2 ESCAPE '\\'
+          OR COALESCE(profile.email, '') ILIKE $2 ESCAPE '\\'
+          OR profile.phone_e164 ILIKE $3 ESCAPE '\\'
+        )
+      ORDER BY
+        (profile.student_id = $1) DESC,
+        profile.student_code ASC NULLS LAST,
+        profile.first_name,
+        profile.last_name
       LIMIT 20`,
-      [phonePrefix],
+      [query, textPattern, phonePattern],
     );
     return result.rows.map(this.customerView);
   }
 
   async createLoad(input: {
     actorSubject: string;
-    phoneE164: string;
+    userProfileId: string;
     machineType: LaundryMachineType;
     machineNumber: number;
     idempotencyKey: string;
@@ -197,7 +237,7 @@ export class LaundryRepository {
           const run = load?.runs[0];
           if (
             !load ||
-            load.phoneE164 !== input.phoneE164 ||
+            load.ownerUserProfileId !== input.userProfileId ||
             run?.machineType !== input.machineType ||
             run.machineNumber !== input.machineNumber
           ) {
@@ -206,9 +246,9 @@ export class LaundryRepository {
           return load;
         }
 
-        const customer = await this.lockCustomerByPhone(
+        const customer = await this.lockCustomerByProfileId(
           client,
-          input.phoneE164,
+          input.userProfileId,
         );
         if (!customer) throw new LaundryRuleError('CUSTOMER_NOT_FOUND');
         if (customer.status !== 'ACTIVE') {
@@ -281,7 +321,7 @@ export class LaundryRepository {
           )[0];
           const run = load?.runs[0];
           if (
-            load?.phoneE164 === input.phoneE164 &&
+            load?.ownerUserProfileId === input.userProfileId &&
             run?.machineType === input.machineType &&
             run.machineNumber === input.machineNumber
           ) {
@@ -564,19 +604,23 @@ export class LaundryRepository {
   }
 
   private customerSelect() {
-    return `SELECT profile.id AS user_profile_id, profile.phone_e164,
+    return `SELECT profile.id AS user_profile_id, profile.student_code,
+      profile.student_id, profile.email, profile.phone_e164,
       profile.first_name, profile.last_name, profile.status,
       account.id AS account_id, account.available_minor::text
       FROM core.user_profile AS profile
       JOIN wallet.account AS account ON account.user_profile_id = profile.id`;
   }
 
-  private async lockCustomerByPhone(client: PoolClient, phone: string) {
+  private async lockCustomerByProfileId(
+    client: PoolClient,
+    userProfileId: string,
+  ) {
     const result = await client.query<CustomerRow>(
       `${this.customerSelect()}
-      WHERE profile.phone_e164 = $1
+      WHERE profile.id = $1
       FOR UPDATE OF profile`,
-      [phone],
+      [userProfileId],
     );
     return result.rows[0] ?? null;
   }
@@ -584,6 +628,9 @@ export class LaundryRepository {
   private customerView(row: CustomerRow) {
     return {
       userProfileId: row.user_profile_id,
+      studentCode: row.student_code,
+      studentId: row.student_id,
+      email: row.email,
       phoneE164: row.phone_e164,
       firstName: row.first_name,
       lastName: row.last_name,
@@ -699,6 +746,9 @@ export class LaundryRepository {
     return result.rows.map((row) => ({
       id: row.id,
       ownerUserProfileId: row.owner_user_profile_id,
+      studentCode: row.student_code,
+      studentId: row.student_id,
+      customerEmail: row.email,
       phoneE164: row.phone_e164,
       customerName: `${row.first_name} ${row.last_name}`,
       status: row.status,
@@ -718,7 +768,8 @@ export class LaundryRepository {
   }
 
   private loadSelect() {
-    return `SELECT load.id, load.owner_user_profile_id, profile.phone_e164,
+    return `SELECT load.id, load.owner_user_profile_id, profile.student_code,
+      profile.student_id, profile.email, profile.phone_e164,
       profile.first_name, profile.last_name, load.status, load.created_at,
       load.completed_at, load.refunded_at, load.refund_reason,
       load.refund_idempotency_key,

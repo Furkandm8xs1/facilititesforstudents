@@ -52,7 +52,10 @@ application services run together via [`compose.yaml`](../../compose.yaml)
    - Save the generated **Client ID** and **Client Secret** into `.env` as
      `AUTH_ZITADEL_ID` and `AUTH_ZITADEL_SECRET`.
 
-4. **Read the API machine admin token (`ZITADEL_ADMIN_TOKEN`):**
+4. **Disable self-registration (`Default Settings → Login Behavior and Security`):**
+   - Disable **Allow Registration** (`allowRegister: false`) so all portal users are provisioned through `/admin/users/new` with a synchronized PostgreSQL `core.user_profile` (international E.164 phone username, `student_code`, `student_id`, optional real email, and automatic `wallet.account`).
+
+5. **Read the API machine admin token (`ZITADEL_ADMIN_TOKEN`):**
    - On first initialization, Zitadel creates the `portal-admin-service` machine
      user and writes its Personal Access Token (PAT) to `/machinekey/admin.pat`
      inside the `zitadel_bootstrap` volume.

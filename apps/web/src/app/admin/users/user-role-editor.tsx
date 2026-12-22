@@ -2,18 +2,20 @@
 
 import { useActionState } from 'react';
 
-import type { AdminUser } from '@/lib/api';
+import type { AdminUser, AdminUserLifecycleState } from '@/lib/api';
 
 import { updateUserRolesAction, type UserRolesActionState } from './actions';
 import { roleOptions } from './role-options';
 
 const initialState: UserRolesActionState = { status: 'idle', message: '' };
 
-const statusLabels = {
+const lifecycleLabels: Record<AdminUserLifecycleState, string> = {
   ACTIVE: 'Aktif',
+  PENDING_FIRST_LOGIN: 'İlk giriş bekleniyor',
   SUSPENDED: 'Askıda',
-  DEPARTED: 'Ayrıldı',
-} as const;
+  PROFILE_MISSING: 'Profil eksik',
+  LEGACY_UNLINKED: 'Zitadel bağlı değil',
+};
 
 export function UserRoleEditor({
   user,
@@ -32,22 +34,38 @@ export function UserRoleEditor({
   const assignedRoleCount = user.roles.filter(
     (role) => role !== 'portal_user',
   ).length;
+  const codeBadge =
+    user.studentCode !== null
+      ? user.studentId
+        ? `#${user.studentCode} (${user.studentId})`
+        : `#${user.studentCode}`
+      : null;
 
   return (
     <details className="user-table-row">
       <summary className="user-table-summary">
         <span className="user-row-number">
-          {String(rowNumber).padStart(2, '0')}
+          {user.studentCode !== null
+            ? `#${user.studentCode}`
+            : String(rowNumber).padStart(2, '0')}
         </span>
         <span className="user-row-name">
           <strong>
             {user.firstName} {user.lastName}
           </strong>
+          {codeBadge ? (
+            <span className="student-code-badge">
+              {user.studentId ?? codeBadge}
+            </span>
+          ) : null}
           {isCurrentUser ? <span className="self-badge">Sen</span> : null}
         </span>
-        <span className="user-row-phone">{user.phoneE164}</span>
-        <span className={`user-status user-status-${user.status}`}>
-          {statusLabels[user.status]}
+        <span className="user-row-contact">
+          {user.phoneE164 ? <strong>{user.phoneE164}</strong> : null}
+          {user.email ? <small>{user.email}</small> : null}
+        </span>
+        <span className={`user-status user-status-${user.lifecycleState}`}>
+          {lifecycleLabels[user.lifecycleState]}
         </span>
         <span className="user-row-role-count">{assignedRoleCount} rol</span>
         <span className="user-row-action">

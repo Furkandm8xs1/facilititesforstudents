@@ -26,8 +26,9 @@ export default async function NewUserPage() {
           <p className="eyebrow">Kullanıcı yönetimi</p>
           <h1>Yeni hesap oluştur</h1>
           <p className="intro">
-            Kullanıcı telefon numarası ve geçici parolayla giriş yapacak.
-            Seçtiğin roller tüm portal servislerinde geçerli olacak.
+            Kullanıcı uluslararası telefon numarası ve geçici parolayla giriş
+            yapacak. Atanan talebe kodu (1-170) ve giriş yılıyla benzersiz
+            öğrenci numarası (ör. 2626) oluşturulur; e-posta opsiyoneldir.
           </p>
         </div>
       </header>

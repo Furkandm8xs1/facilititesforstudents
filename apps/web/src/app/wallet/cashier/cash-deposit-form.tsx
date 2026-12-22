@@ -7,7 +7,7 @@ import { createIdempotencyKey } from '@/lib/idempotency';
 
 const initialState: WalletActionState = { status: 'idle', message: '' };
 
-export function CashDepositForm({ phoneE164 }: { phoneE164: string }) {
+export function CashDepositForm({ userProfileId }: { userProfileId: string }) {
   const [state, formAction, pending] = useActionState(
     createCashDepositAction,
     initialState,
@@ -32,7 +32,7 @@ export function CashDepositForm({ phoneE164 }: { phoneE164: string }) {
 
   return (
     <form className="cash-form" action={formAction} ref={formRef}>
-      <input type="hidden" name="phoneE164" value={phoneE164} />
+      <input type="hidden" name="userProfileId" value={userProfileId} />
       <input ref={idempotencyRef} type="hidden" name="idempotencyKey" />
       <label>
         <span>Yüklenecek tutar</span>

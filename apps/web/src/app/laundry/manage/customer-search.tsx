@@ -3,7 +3,6 @@
 import { useActionState, useState } from 'react';
 
 import type { LaundryMachine, LaundryOwner, LaundryTariffs } from '@/lib/api';
-import { CountryPhoneInput } from '@/app/admin/users/new/country-phone-input';
 
 import {
   searchLaundryCustomersAction,
@@ -28,20 +27,29 @@ export function CustomerSearch({
     searchLaundryCustomersAction,
     initialState,
   );
-  const [selectedPhone, setSelectedPhone] = useState('');
-  const selectedCustomer = state.customers.find(
-    (customer) => customer.phoneE164 === selectedPhone,
-  );
+  const [selectedProfileId, setSelectedProfileId] = useState('');
+  const selectedCustomer =
+    state.customers.find(
+      (customer) => customer.userProfileId === selectedProfileId,
+    ) ?? (state.customers.length === 1 ? state.customers[0] : undefined);
 
   return (
     <section aria-labelledby="customer-search-title">
       <div className="laundry-search-heading">
         <div>
           <p className="eyebrow">Yeni yük</p>
-          <h2 id="customer-search-title">Öğrenciyi telefonla bul</h2>
+          <h2 id="customer-search-title">Öğrenciyi bul</h2>
         </div>
         <form action={formAction} className="search-form">
-          <CountryPhoneInput phoneFieldName="phone" showHelperText={false} />
+          <input
+            name="query"
+            type="search"
+            minLength={1}
+            maxLength={100}
+            placeholder="Talebe kodu (ör. 26), ad, e-posta veya telefon…"
+            autoComplete="off"
+            required
+          />
           <button className="primary-action" disabled={pending}>
             {pending ? 'Aranıyor…' : 'Öğrenci ara'}
           </button>
@@ -62,9 +70,11 @@ export function CustomerSearch({
           {state.customers.map((customer) => (
             <CustomerButton
               customer={customer}
-              selected={selectedCustomer?.phoneE164 === customer.phoneE164}
-              onSelect={setSelectedPhone}
-              key={customer.phoneE164}
+              selected={
+                selectedCustomer?.userProfileId === customer.userProfileId
+              }
+              onSelect={setSelectedProfileId}
+              key={customer.userProfileId}
             />
           ))}
         </div>
@@ -88,18 +98,28 @@ function CustomerButton({
 }: {
   customer: LaundryOwner;
   selected: boolean;
-  onSelect: (phone: string) => void;
+  onSelect: (userProfileId: string) => void;
 }) {
+  const codeLabel =
+    customer.studentCode != null
+      ? customer.studentId
+        ? `#${customer.studentCode} (${customer.studentId})`
+        : `#${customer.studentCode}`
+      : null;
+  const details = [codeLabel, customer.phoneE164, customer.email]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <button
       className={selected ? 'laundry-customer-selected' : ''}
       type="button"
-      onClick={() => onSelect(customer.phoneE164)}
+      onClick={() => onSelect(customer.userProfileId)}
     >
       <strong>
         {customer.firstName} {customer.lastName}
       </strong>
-      <span>{customer.phoneE164}</span>
+      <span>{details}</span>
     </button>
   );
 }

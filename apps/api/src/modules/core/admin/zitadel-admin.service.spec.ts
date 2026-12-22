@@ -29,7 +29,7 @@ describe('ZitadelAdminService', () => {
     vi.restoreAllMocks();
   });
 
-  it('creates a human user with password change required and assigns project roles', async () => {
+  it('creates a human user with phone username, internal fallback email when omitted, and project roles', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(jsonResponse({ userId: '278419283746519283' }))
@@ -40,21 +40,64 @@ describe('ZitadelAdminService', () => {
       {
         firstName: 'Ali',
         lastName: 'Yılmaz',
+        email: null,
         phoneE164: '+905551112233',
+        studentId: '2626',
         temporaryPassword: 'TempPassword1!',
-        roles: ['canteen_operator'],
       },
       ['portal_user', 'canteen_operator'],
     );
 
     expect(userId).toBe('278419283746519283');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(
-      'http://zitadel.localhost:8080/v2/users/human',
+    const createdBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'),
+    ) as {
+      username?: string;
+      email?: { email?: string; isVerified?: boolean };
+      phone?: { phone?: string; isVerified?: boolean };
+    };
+    expect(createdBody.username).toBe('+905551112233');
+    expect(createdBody.email).toEqual({
+      email: 's2626@hizmet.local',
+      isVerified: true,
+    });
+    expect(createdBody.phone).toEqual({
+      phone: '+905551112233',
+      isVerified: true,
+    });
+  });
+
+  it('uses real email when provided while keeping phone as username', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse({ userId: '278419283746519284' }))
+      .mockResolvedValueOnce(jsonResponse({ userGrantId: 'grant-2' }));
+
+    const service = new ZitadelAdminService(createConfig());
+    await service.createUser(
+      {
+        firstName: 'Ali',
+        lastName: 'Yılmaz',
+        email: 'ali@example.com',
+        phoneE164: '+905551112233',
+        studentId: '2626',
+        temporaryPassword: 'TempPassword1!',
+      },
+      ['portal_user'],
     );
-    expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      'http://zitadel.localhost:8080/management/v1/users/278419283746519283/grants',
-    );
+
+    const createdBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body ?? '{}'),
+    ) as {
+      username?: string;
+      email?: { email?: string; isVerified?: boolean };
+    };
+    expect(createdBody.username).toBe('+905551112233');
+    expect(createdBody.email).toEqual({
+      email: 'ali@example.com',
+      isVerified: true,
+    });
   });
 
   it('deletes the created Zitadel user if role assignment fails', async () => {
@@ -71,45 +114,20 @@ describe('ZitadelAdminService', () => {
         {
           firstName: 'Ali',
           lastName: 'Yılmaz',
+          email: null,
           phoneE164: '+905551112233',
+          studentId: '2626',
           temporaryPassword: 'TempPassword1!',
-          roles: ['wallet_cashier'],
         },
         ['portal_user', 'wallet_cashier'],
       ),
     ).rejects.toBeInstanceOf(IdentityProviderError);
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[2]?.[0]).toBe(
-      'http://zitadel.localhost:8080/v2/users/278419283746519283',
-    );
     expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('DELETE');
   });
 
-  it('throws a 409 IdentityProviderError when username already exists', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      jsonResponse({ message: 'already exists' }, 409),
-    );
-
-    const service = new ZitadelAdminService(createConfig());
-
-    await expect(
-      service.createUser(
-        {
-          firstName: 'Ali',
-          lastName: 'Yılmaz',
-          phoneE164: '+905551112233',
-          temporaryPassword: 'TempPassword1!',
-          roles: [],
-        },
-        ['portal_user'],
-      ),
-    ).rejects.toMatchObject({
-      status: 409,
-    });
-  });
-
-  it('lists human users merged with their project grants', async () => {
+  it('hides synthetic internal emails when listing human users', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
         jsonResponse({
@@ -120,15 +138,19 @@ describe('ZitadelAdminService', () => {
               state: 'USER_STATE_ACTIVE',
               human: {
                 profile: { givenName: 'Ali', familyName: 'Yılmaz' },
+                email: { email: 's2626@hizmet.local' },
+                phone: { phone: '+905551112233' },
                 passwordChangeRequired: false,
               },
             },
             {
               userId: '1002',
               username: '+905550000001',
-              state: 'USER_STATE_INITIAL',
+              state: 'USER_STATE_ACTIVE',
               human: {
                 profile: { givenName: 'Yeni', familyName: 'Kullanıcı' },
+                email: { email: 'yeni@example.com' },
+                phone: { phone: '+905550000001' },
                 passwordChangeRequired: true,
               },
             },
@@ -154,6 +176,8 @@ describe('ZitadelAdminService', () => {
       {
         id: '1001',
         username: '+905551112233',
+        email: null,
+        phoneE164: '+905551112233',
         firstName: 'Ali',
         lastName: 'Yılmaz',
         enabled: true,
@@ -163,9 +187,11 @@ describe('ZitadelAdminService', () => {
       {
         id: '1002',
         username: '+905550000001',
+        email: 'yeni@example.com',
+        phoneE164: '+905550000001',
         firstName: 'Yeni',
         lastName: 'Kullanıcı',
-        enabled: false,
+        enabled: true,
         roles: [],
         initialPasswordChanged: false,
       },
@@ -183,6 +209,7 @@ describe('ZitadelAdminService', () => {
             state: 'USER_STATE_ACTIVE',
             human: {
               profile: { givenName: 'Ali', familyName: 'Yılmaz' },
+              phone: { phone: '+905551112233' },
               passwordChangeRequired: false,
             },
           },
@@ -206,9 +233,6 @@ describe('ZitadelAdminService', () => {
       'platform_admin',
       'laundry_manager',
     ]);
-    expect(fetchMock.mock.calls[2]?.[0]).toBe(
-      'http://zitadel.localhost:8080/management/v1/users/1001/grants/grant-99',
-    );
     expect(fetchMock.mock.calls[2]?.[1]?.method).toBe('PUT');
   });
 

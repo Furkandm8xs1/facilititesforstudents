@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 
 import { createUserAction, type CreateUserFormState } from './actions';
 import { CountryPhoneInput } from './country-phone-input';
@@ -11,12 +11,33 @@ const initialCreateUserState: CreateUserFormState = {
   message: '',
 };
 
+const currentYear = new Date().getFullYear();
+
+function formatPreviewStudentId(yearText: string, codeText: string): string {
+  const year = Number.parseInt(yearText, 10);
+  const code = Number.parseInt(codeText, 10);
+  if (
+    !Number.isSafeInteger(year) ||
+    year < 2000 ||
+    year > 2100 ||
+    !Number.isSafeInteger(code) ||
+    code < 1 ||
+    code > 170
+  ) {
+    return '';
+  }
+  return `${String(year % 100).padStart(2, '0')}${String(code).padStart(2, '0')}`;
+}
+
 export function CreateUserForm() {
   const [state, formAction, pending] = useActionState(
     createUserAction,
     initialCreateUserState,
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const [studentCode, setStudentCode] = useState('');
+  const [entryYear, setEntryYear] = useState(String(currentYear));
+  const previewStudentId = formatPreviewStudentId(entryYear, studentCode);
 
   useEffect(() => {
     if (state.status === 'success') {
@@ -25,7 +46,15 @@ export function CreateUserForm() {
   }, [state.status, state.message]);
 
   return (
-    <form className="admin-form" action={formAction} ref={formRef}>
+    <form
+      className="admin-form"
+      action={formAction}
+      ref={formRef}
+      onReset={() => {
+        setStudentCode('');
+        setEntryYear(String(currentYear));
+      }}
+    >
       <div className="form-grid">
         <label>
           <span>Ad</span>
@@ -39,7 +68,64 @@ export function CreateUserForm() {
         </label>
       </div>
 
+      <div className="form-grid">
+        <label>
+          <span>Talebe kodu (1-170)</span>
+          <input
+            name="studentCode"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={170}
+            step={1}
+            placeholder="26"
+            value={studentCode}
+            onChange={(event) => setStudentCode(event.target.value)}
+            required
+          />
+          <small>
+            {state.errors?.studentCode ??
+              (previewStudentId
+                ? `Oluşacak benzersiz student_id: ${previewStudentId}`
+                : 'Aktif talebeler arasında tekil olmalı (1-170).')}
+          </small>
+        </label>
+        <label>
+          <span>Giriş yılı</span>
+          <input
+            name="entryYear"
+            type="number"
+            inputMode="numeric"
+            min={2000}
+            max={2100}
+            step={1}
+            value={entryYear}
+            onChange={(event) => setEntryYear(event.target.value)}
+            required
+          />
+          <small>
+            {state.errors?.entryYear ??
+              'Yıl + kod ile kalıcı student_id üretilir.'}
+          </small>
+        </label>
+      </div>
+
       <CountryPhoneInput error={state.errors?.phoneE164} />
+
+      <label>
+        <span>E-posta (Opsiyonel)</span>
+        <input
+          name="email"
+          type="email"
+          maxLength={254}
+          placeholder="ornek@alan.com (isteğe bağlı)"
+          autoComplete="off"
+        />
+        <small>
+          {state.errors?.email ??
+            'Boş bırakılabilir; giriş uluslararası telefon numarasıyla yapılır.'}
+        </small>
+      </label>
 
       <label>
         <span>Geçici parola</span>
@@ -53,7 +139,7 @@ export function CreateUserForm() {
         />
         <small>
           {state.errors?.temporaryPassword ??
-            'Kullanıcı ilk girişte bu parolayı değiştirecek.'}
+            'En az 10 karakter; büyük harf, küçük harf, rakam ve sembol içermelidir. Kullanıcı ilk girişte bu parolayı değiştirecek.'}
         </small>
       </label>
 

@@ -8,9 +8,9 @@ import {
 
 import { WalletRuleError } from './wallet.errors';
 import {
+  parseAccountSearch,
   parseCashDepositInput,
   parseCashDepositReversalInput,
-  parsePhoneSearch,
   parseWalletAccountId,
 } from './wallet.input';
 import { WalletRepository } from './wallet.repository';
@@ -32,8 +32,8 @@ export class WalletService {
     };
   }
 
-  searchAccounts(phoneValue: unknown) {
-    return this.wallets.searchAccounts(parsePhoneSearch(phoneValue));
+  searchAccounts(queryValue: unknown) {
+    return this.wallets.searchAccounts(parseAccountSearch(queryValue));
   }
 
   async getCashierAccount(accountIdValue: unknown) {
@@ -57,7 +57,7 @@ export class WalletService {
     try {
       return await this.wallets.createCashDeposit({
         actorSubject: subject,
-        targetPhoneE164: input.phoneE164,
+        targetUserProfileId: input.userProfileId,
         amountMinor: input.amountMinor,
         idempotencyKey: input.idempotencyKey,
       });
@@ -96,7 +96,7 @@ export class WalletService {
           'Aktif bir kasiyer profiliyle işlem yapılmalıdır.',
         );
       case 'TARGET_NOT_FOUND':
-        throw new NotFoundException('Bu telefon numarasıyla kullanıcı yok.');
+        throw new NotFoundException('Seçilen kullanıcı hesabı bulunamadı.');
       case 'TARGET_NOT_ACTIVE':
         throw new BadRequestException(
           'Yalnızca aktif kullanıcılara bakiye yüklenebilir.',

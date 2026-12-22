@@ -32,8 +32,17 @@ export function OrderQueue({ order }: { order: CanteenOrder }) {
           <span className={`order-status order-status-${order.status}`}>
             {statusLabels[order.status]}
           </span>
-          <strong>{order.customerName}</strong>
-          <small>{order.customerPhone}</small>
+          <strong>
+            {order.customerStudentCode != null
+              ? `#${order.customerStudentCode} `
+              : ''}
+            {order.customerName}
+          </strong>
+          <small>
+            {[order.customerStudentId, order.customerPhone]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
         </div>
         <div>
           <strong>{formatTryMinor(order.totalMinor)}</strong>

@@ -7,8 +7,8 @@ export default function LoginPage() {
         <p className="eyebrow">Yurt hizmetleri</p>
         <h1>Tek hesapla tüm hizmetlere giriş yap.</h1>
         <p className="intro">
-          Telefon numaran ve parolanla kantine, ortak bakiyene ve ileride
-          eklenecek diğer yurt hizmetlerine erişebilirsin.
+          Ülke kodlu telefon numaran (ör. +90…) ve parolanla kantine, ortak
+          bakiyene ve diğer yurt hizmetlerine erişebilirsin.
         </p>
         <form
           action={async () => {

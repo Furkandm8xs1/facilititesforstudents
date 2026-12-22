@@ -6,7 +6,7 @@ import type { WalletRepository } from './wallet.repository';
 import { WalletService } from './wallet.service';
 
 const input = {
-  phoneE164: '+905550000001',
+  userProfileId: '8c96fef3-bf77-470e-ae6a-22103df6dd3d',
   amountTl: '100',
   idempotencyKey: 'cb2b4f01-ed3a-4be8-a839-d2f4fc985121',
 };

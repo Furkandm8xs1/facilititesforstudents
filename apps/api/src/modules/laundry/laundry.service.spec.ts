@@ -5,6 +5,8 @@ import { LaundryRuleError } from './laundry.errors';
 import type { LaundryRepository } from './laundry.repository';
 import { LaundryService } from './laundry.service';
 
+const userProfileId = '8c96fef3-bf77-470e-ae6a-22103df6dd3d';
+
 describe('LaundryService', () => {
   it('validates and forwards a load start request', async () => {
     const repository = {
@@ -13,7 +15,7 @@ describe('LaundryService', () => {
     const service = new LaundryService(repository);
 
     await service.createLoad('operator-subject', {
-      phoneE164: '+905551112233',
+      userProfileId,
       machineType: 'WASH',
       machineNumber: 1,
       idempotencyKey: 'start-request-1',
@@ -21,7 +23,7 @@ describe('LaundryService', () => {
 
     expect(repository.createLoad).toHaveBeenCalledWith({
       actorSubject: 'operator-subject',
-      phoneE164: '+905551112233',
+      userProfileId,
       machineType: 'WASH',
       machineNumber: 1,
       idempotencyKey: 'start-request-1',
@@ -38,7 +40,7 @@ describe('LaundryService', () => {
 
     await expect(
       service.createLoad('operator-subject', {
-        phoneE164: '+905551112233',
+        userProfileId,
         machineType: 'DRY',
         machineNumber: 1,
         idempotencyKey: 'start-request-2',

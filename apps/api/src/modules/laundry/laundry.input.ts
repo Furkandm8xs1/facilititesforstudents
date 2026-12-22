@@ -3,7 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { LaundryMachineType } from './laundry.constants';
 
 export interface StartRunInput {
-  phoneE164: string;
+  userProfileId: string;
   machineType: LaundryMachineType;
   machineNumber: number;
   idempotencyKey: string;
@@ -17,7 +17,7 @@ export interface TransferInput {
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const phonePattern = /^\+[1-9][0-9]{7,14}$/;
+const studentCodeQueryPattern = /^[1-9][0-9]{0,2}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -83,15 +83,15 @@ export function parseStartRunInput(value: unknown): StartRunInput {
   }
 
   const errors: Record<string, string> = {};
-  const phoneE164 = text(value.phoneE164);
+  const userProfileId = text(value.userProfileId);
   const machine = parseMachine(value, errors);
   const idempotencyKey = parseIdempotencyKey(value.idempotencyKey, errors);
 
-  if (!phonePattern.test(phoneE164)) {
-    errors.phoneE164 = 'Telefon numarası E.164 biçiminde olmalıdır.';
+  if (!uuidPattern.test(userProfileId)) {
+    errors.userProfileId = 'Geçerli bir kullanıcı seçilmelidir.';
   }
   throwErrors(errors);
-  return { phoneE164, ...machine, idempotencyKey };
+  return { userProfileId, ...machine, idempotencyKey };
 }
 
 export function parseTransferInput(value: unknown): TransferInput {
@@ -154,19 +154,22 @@ export function parseLoadId(value: unknown) {
   return loadId;
 }
 
-export function parsePhoneQuery(value: unknown) {
-  const phone = text(value);
-  if (!phonePattern.test(phone)) {
+export function parseCustomerSearchQuery(value: unknown): string {
+  const query = text(value).replace(/\s+/g, ' ');
+  const isShortStudentCode =
+    studentCodeQueryPattern.test(query) && Number.parseInt(query, 10) <= 170;
+
+  if (!isShortStudentCode && (query.length < 2 || query.length > 100)) {
     throw new BadRequestException(
-      'Telefon numarası E.164 biçiminde olmalıdır.',
+      'Arama için talebe kodu (1-170) ya da en az 2 karakter girin.',
     );
   }
-  return phone;
+  return query;
 }
 
-export function parseCustomerSearchInput(value: unknown) {
+export function parseCustomerSearchInput(value: unknown): string {
   if (!isRecord(value)) {
-    throw new BadRequestException('Telefon bilgisi gönderilmelidir.');
+    throw new BadRequestException('Arama bilgisi gönderilmelidir.');
   }
-  return parsePhoneQuery(value.phone);
+  return parseCustomerSearchQuery(value.query ?? value.phone);
 }

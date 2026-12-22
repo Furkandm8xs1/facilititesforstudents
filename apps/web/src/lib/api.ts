@@ -6,9 +6,13 @@ export interface CurrentUserResponse {
   };
   profile: {
     id: string;
+    email?: string | null;
     phone_e164: string;
     first_name: string;
     last_name: string;
+    student_code?: number | null;
+    entry_year?: number | null;
+    student_id?: string | null;
     status: 'ACTIVE' | 'SUSPENDED' | 'DEPARTED';
   } | null;
 }
@@ -16,7 +20,18 @@ export interface CurrentUserResponse {
 export interface CreateUserPayload {
   firstName: string;
   lastName: string;
+  email?: string;
   phoneE164: string;
+  studentCode: number;
+  entryYear?: number;
+  temporaryPassword: string;
+  roles: string[];
+}
+
+export interface LinkLegacyUserPayload {
+  email?: string;
+  studentCode: number;
+  entryYear?: number;
   temporaryPassword: string;
   roles: string[];
 }
@@ -27,13 +42,27 @@ export interface CreateUserResult {
   errors?: Record<string, string>;
 }
 
+export type AdminUserLifecycleState =
+  | 'ACTIVE'
+  | 'PENDING_FIRST_LOGIN'
+  | 'SUSPENDED'
+  | 'PROFILE_MISSING'
+  | 'LEGACY_UNLINKED';
+
 export interface AdminUser {
   id: string;
-  authSubject: string;
+  profileId: string | null;
+  authSubject: string | null;
+  email: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
+  studentCode: number | null;
+  entryYear: number | null;
+  studentId: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'DEPARTED';
+  lifecycleState: AdminUserLifecycleState;
+  initialPasswordChanged: boolean;
   roles: string[];
 }
 
@@ -46,6 +75,9 @@ export interface UserRoleMutationResult {
 export interface WalletAccount {
   accountId: string;
   userProfileId: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  email?: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -145,6 +177,10 @@ export type LaundryMachineType = 'WASH' | 'DRY';
 
 export interface LaundryOwner {
   id?: string;
+  userProfileId: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  email?: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -168,6 +204,9 @@ export interface LaundryLoad {
   status: string;
   owner?: LaundryOwner;
   ownerUserProfileId?: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  customerEmail?: string | null;
   phoneE164?: string;
   customerName?: string;
   runs: LaundryRun[];
@@ -257,6 +296,8 @@ export interface CanteenOrder {
   totalMinor: string;
   customerName: string;
   customerPhone: string;
+  customerStudentCode?: number | null;
+  customerStudentId?: string | null;
   items: Array<{
     productId: string;
     productName: string;
@@ -314,6 +355,45 @@ export async function createUser(
   }
 
   return { ok: true, message: 'Kullanıcı başarıyla oluşturuldu.' };
+}
+
+export async function linkLegacyUser(
+  accessToken: string,
+  profileId: string,
+  payload: LinkLegacyUserPayload,
+): Promise<CreateUserResult> {
+  const response = await fetch(
+    `${process.env.API_BASE_URL}/admin/users/${encodeURIComponent(profileId)}/link-identity`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+    },
+  );
+  const body = (await response.json().catch(() => ({}))) as {
+    message?: string | string[];
+    errors?: Record<string, string>;
+  };
+
+  if (!response.ok) {
+    return {
+      ok: false,
+      message:
+        typeof body.message === 'string'
+          ? body.message
+          : 'Eski profil Zitadel hesabına bağlanamadı.',
+      errors: body.errors,
+    };
+  }
+
+  return {
+    ok: true,
+    message: 'Eski profil Zitadel hesabına başarıyla bağlandı.',
+  };
 }
 
 export async function getAdminUsers(
@@ -386,14 +466,14 @@ export async function getWalletOverview(
 
 export async function searchCashierWallets(
   accessToken: string,
-  phone: string,
+  query: string,
 ): Promise<WalletAccount[]> {
-  if (!phone) {
+  if (!query) {
     return [];
   }
 
   const response = await fetch(
-    `${process.env.API_BASE_URL}/wallet/cashier/accounts?phone=${encodeURIComponent(phone)}`,
+    `${process.env.API_BASE_URL}/wallet/cashier/accounts?q=${encodeURIComponent(query)}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
@@ -429,7 +509,7 @@ export async function getCashierWallet(
 export function createCashDeposit(
   accessToken: string,
   payload: {
-    phoneE164: string;
+    userProfileId: string;
     amountTl: string;
     idempotencyKey: string;
   },
@@ -797,9 +877,9 @@ export async function getLaundryManagement(
 
 export async function searchLaundryCustomers(
   accessToken: string,
-  phone: string,
+  query: string,
 ): Promise<LaundryOwner[]> {
-  if (!phone) {
+  if (!query) {
     return [];
   }
 
@@ -811,7 +891,7 @@ export async function searchLaundryCustomers(
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ phone }),
+      body: JSON.stringify({ query }),
       cache: 'no-store',
     },
   );
@@ -833,7 +913,7 @@ export async function searchLaundryCustomers(
 export function createLaundryLoad(
   accessToken: string,
   payload: {
-    phoneE164: string;
+    userProfileId: string;
     machineType: LaundryMachineType;
     machineNumber: number;
     idempotencyKey: string;
