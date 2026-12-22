@@ -102,32 +102,6 @@ describe('UserAdministrationService', () => {
     });
   });
 
-  it('includes unlinked legacy PostgreSQL profiles as LEGACY_UNLINKED', async () => {
-    const { userProfiles, service } = buildService();
-    userProfiles.findAll.mockResolvedValue([
-      matchingProfile,
-      {
-        ...matchingProfile,
-        id: '8c96fef3-bf77-470e-ae6a-22103df6dd3d',
-        auth_subject: '021465f2-1ce5-4c49-8e6d-ed617f7fc93a',
-        phone_e164: '+905333730904',
-        first_name: 'Furkan Ali',
-        last_name: 'Çetin',
-        student_code: null,
-        entry_year: null,
-        student_id: null,
-      },
-    ]);
-
-    const users = await service.list();
-    expect(users).toHaveLength(2);
-    expect(users[1]).toMatchObject({
-      profileId: '8c96fef3-bf77-470e-ae6a-22103df6dd3d',
-      authSubject: null,
-      lifecycleState: 'LEGACY_UNLINKED',
-    });
-  });
-
   it('reports a gateway error when the identity user list cannot be read', async () => {
     const { identityProvider, service } = buildService();
     identityProvider.listUserAdministrationDetails.mockRejectedValue(

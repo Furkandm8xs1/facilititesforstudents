@@ -1,10 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
-import {
-  parseCreateUserInput,
-  parseLinkLegacyUserInput,
-} from './create-user.input';
+import { parseCreateUserInput } from './create-user.input';
 
 describe('parseCreateUserInput', () => {
   it('normalizes phone, optional email, student code, and entry year', () => {
@@ -71,22 +68,5 @@ describe('parseCreateUserInput', () => {
         roles: [],
       }),
     ).toThrow(BadRequestException);
-  });
-
-  it('parses link legacy profile input with optional email and valid student code', () => {
-    const input = parseLinkLegacyUserInput({
-      studentCode: 26,
-      entryYear: 2026,
-      temporaryPassword: 'Gecici-Parola1!',
-      roles: ['platform_admin'],
-    });
-
-    expect(input).toEqual({
-      email: null,
-      studentCode: 26,
-      entryYear: 2026,
-      temporaryPassword: 'Gecici-Parola1!',
-      roles: ['platform_admin'],
-    });
   });
 });

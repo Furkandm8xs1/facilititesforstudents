@@ -14,7 +14,6 @@ const lifecycleLabels: Record<AdminUserLifecycleState, string> = {
   PENDING_FIRST_LOGIN: 'İlk giriş bekleniyor',
   SUSPENDED: 'Askıda',
   PROFILE_MISSING: 'Profil eksik',
-  LEGACY_UNLINKED: 'Zitadel bağlı değil',
 };
 
 export function UserRoleEditor({

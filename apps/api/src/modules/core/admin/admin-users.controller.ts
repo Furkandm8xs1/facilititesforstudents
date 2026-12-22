@@ -34,14 +34,6 @@ export class AdminUsersController {
     return this.userProvisioning.create(body);
   }
 
-  @Post(':profileId/link-identity')
-  linkLegacyProfile(
-    @Param('profileId') profileId: string,
-    @Body() body: unknown,
-  ) {
-    return this.userProvisioning.linkLegacyProfile(profileId, body);
-  }
-
   @Patch(':userId/roles')
   updateUserRoles(
     @Param('userId') userId: string,

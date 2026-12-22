@@ -91,17 +91,6 @@ export class UserProfileRepository {
     return result.rows;
   }
 
-  async findById(id: string): Promise<UserProfile | null> {
-    const result = await this.postgres.query<UserProfile>(
-      `SELECT ${profileColumns}
-      FROM core.user_profile
-      WHERE id = $1`,
-      [id],
-    );
-
-    return result.rows[0] ?? null;
-  }
-
   async findByAuthSubject(subject: string): Promise<UserProfile | null> {
     const result = await this.postgres.query<UserProfile>(
       `SELECT ${profileColumns}
@@ -113,94 +102,56 @@ export class UserProfileRepository {
     return result.rows[0] ?? null;
   }
 
-  async findConflict(
-    input: {
-      phoneE164?: string;
-      email?: string | null;
-      studentCode?: number;
-      studentId?: string;
-    },
-    excludeProfileId?: string,
-  ): Promise<ProfileConflict | null> {
-    if (input.phoneE164) {
-      const byPhone = await this.postgres.query<UserProfile>(
-        `SELECT ${profileColumns}
-        FROM core.user_profile
-        WHERE phone_e164 = $1
-          AND ($2::uuid IS NULL OR id <> $2::uuid)
-        LIMIT 1`,
-        [input.phoneE164, excludeProfileId ?? null],
-      );
+  async findConflict(input: {
+    phoneE164: string;
+    email: string | null;
+    studentCode: number;
+    studentId: string;
+  }): Promise<ProfileConflict | null> {
+    const result = await this.postgres.query<UserProfile>(
+      `SELECT ${profileColumns}
+      FROM core.user_profile
+      WHERE phone_e164 = $1
+         OR ($2::text IS NOT NULL AND lower(email) = lower($2::text))
+         OR (student_code = $3 AND status <> 'DEPARTED')
+         OR student_id = $4
+      LIMIT 1`,
+      [input.phoneE164, input.email, input.studentCode, input.studentId],
+    );
 
-      if (byPhone.rows[0]) {
-        return { field: 'phoneE164', profile: byPhone.rows[0] };
-      }
+    const profile = result.rows[0];
+    if (!profile) {
+      return null;
     }
 
-    if (input.email) {
-      const byEmail = await this.postgres.query<UserProfile>(
-        `SELECT ${profileColumns}
-        FROM core.user_profile
-        WHERE lower(email) = lower($1)
-          AND ($2::uuid IS NULL OR id <> $2::uuid)
-        LIMIT 1`,
-        [input.email, excludeProfileId ?? null],
-      );
-
-      if (byEmail.rows[0]) {
-        return { field: 'email', profile: byEmail.rows[0] };
-      }
+    if (profile.phone_e164 === input.phoneE164) {
+      return { field: 'phoneE164', profile };
     }
-
-    if (input.studentCode !== undefined) {
-      const byCode = await this.postgres.query<UserProfile>(
-        `SELECT ${profileColumns}
-        FROM core.user_profile
-        WHERE student_code = $1
-          AND status <> 'DEPARTED'
-          AND ($2::uuid IS NULL OR id <> $2::uuid)
-        LIMIT 1`,
-        [input.studentCode, excludeProfileId ?? null],
-      );
-
-      if (byCode.rows[0]) {
-        return { field: 'studentCode', profile: byCode.rows[0] };
-      }
+    if (
+      input.email &&
+      profile.email?.toLowerCase() === input.email.toLowerCase()
+    ) {
+      return { field: 'email', profile };
     }
-
-    if (input.studentId) {
-      const byStudentId = await this.postgres.query<UserProfile>(
-        `SELECT ${profileColumns}
-        FROM core.user_profile
-        WHERE student_id = $1
-          AND ($2::uuid IS NULL OR id <> $2::uuid)
-        LIMIT 1`,
-        [input.studentId, excludeProfileId ?? null],
-      );
-
-      if (byStudentId.rows[0]) {
-        return { field: 'studentId', profile: byStudentId.rows[0] };
-      }
+    if (
+      profile.student_code === input.studentCode &&
+      profile.status !== 'DEPARTED'
+    ) {
+      return { field: 'studentCode', profile };
     }
-
-    return null;
+    return { field: 'studentId', profile };
   }
 
   async resolveUniqueStudentId(
     entryYear: number,
     studentCode: number,
-    excludeProfileId?: string,
   ): Promise<string> {
-    const yearSuffix = String(entryYear % 100).padStart(2, '0');
-    const codePart = String(studentCode).padStart(2, '0');
-    const base = `${yearSuffix}${codePart}`;
-
+    const base = `${String(entryYear % 100).padStart(2, '0')}${String(studentCode).padStart(2, '0')}`;
     const existing = await this.postgres.query<{ student_id: string }>(
       `SELECT student_id
       FROM core.user_profile
-      WHERE (student_id = $1 OR student_id LIKE $1 || '-%')
-        AND ($2::uuid IS NULL OR id <> $2::uuid)`,
-      [base, excludeProfileId ?? null],
+      WHERE student_id = $1 OR student_id LIKE $1 || '-%'`,
+      [base],
     );
 
     const taken = new Set(existing.rows.map((row) => row.student_id));
@@ -213,64 +164,5 @@ export class UserProfileRepository {
       suffix += 1;
     }
     return `${base}-${suffix}`;
-  }
-
-  async relinkIdentity(input: {
-    profileId: string;
-    authSubject: string;
-    email: string | null;
-    studentCode: number;
-    entryYear: number;
-    studentId: string;
-  }): Promise<UserProfile | null> {
-    const result = await this.postgres.query<UserProfile>(
-      `UPDATE core.user_profile
-      SET auth_subject = $2,
-          email = $3,
-          student_code = $4,
-          entry_year = $5,
-          student_id = $6,
-          updated_at = now()
-      WHERE id = $1
-      RETURNING ${profileColumns}`,
-      [
-        input.profileId,
-        input.authSubject,
-        input.email,
-        input.studentCode,
-        input.entryYear,
-        input.studentId,
-      ],
-    );
-
-    return result.rows[0] ?? null;
-  }
-
-  async updateStudentAssignment(input: {
-    profileId: string;
-    studentCode: number;
-    entryYear: number;
-    studentId: string;
-    email?: string | null;
-  }): Promise<UserProfile | null> {
-    const result = await this.postgres.query<UserProfile>(
-      `UPDATE core.user_profile
-      SET student_code = $2,
-          entry_year = $3,
-          student_id = $4,
-          email = COALESCE($5, email),
-          updated_at = now()
-      WHERE id = $1
-      RETURNING ${profileColumns}`,
-      [
-        input.profileId,
-        input.studentCode,
-        input.entryYear,
-        input.studentId,
-        input.email ?? null,
-      ],
-    );
-
-    return result.rows[0] ?? null;
   }
 }

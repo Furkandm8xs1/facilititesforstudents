@@ -28,14 +28,6 @@ export interface CreateUserPayload {
   roles: string[];
 }
 
-export interface LinkLegacyUserPayload {
-  email?: string;
-  studentCode: number;
-  entryYear?: number;
-  temporaryPassword: string;
-  roles: string[];
-}
-
 export interface CreateUserResult {
   ok: boolean;
   message: string;
@@ -43,16 +35,12 @@ export interface CreateUserResult {
 }
 
 export type AdminUserLifecycleState =
-  | 'ACTIVE'
-  | 'PENDING_FIRST_LOGIN'
-  | 'SUSPENDED'
-  | 'PROFILE_MISSING'
-  | 'LEGACY_UNLINKED';
+  'ACTIVE' | 'PENDING_FIRST_LOGIN' | 'SUSPENDED' | 'PROFILE_MISSING';
 
 export interface AdminUser {
   id: string;
   profileId: string | null;
-  authSubject: string | null;
+  authSubject: string;
   email: string | null;
   phoneE164: string;
   firstName: string;
@@ -355,45 +343,6 @@ export async function createUser(
   }
 
   return { ok: true, message: 'Kullanıcı başarıyla oluşturuldu.' };
-}
-
-export async function linkLegacyUser(
-  accessToken: string,
-  profileId: string,
-  payload: LinkLegacyUserPayload,
-): Promise<CreateUserResult> {
-  const response = await fetch(
-    `${process.env.API_BASE_URL}/admin/users/${encodeURIComponent(profileId)}/link-identity`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
-    },
-  );
-  const body = (await response.json().catch(() => ({}))) as {
-    message?: string | string[];
-    errors?: Record<string, string>;
-  };
-
-  if (!response.ok) {
-    return {
-      ok: false,
-      message:
-        typeof body.message === 'string'
-          ? body.message
-          : 'Eski profil Zitadel hesabına bağlanamadı.',
-      errors: body.errors,
-    };
-  }
-
-  return {
-    ok: true,
-    message: 'Eski profil Zitadel hesabına başarıyla bağlandı.',
-  };
 }
 
 export async function getAdminUsers(

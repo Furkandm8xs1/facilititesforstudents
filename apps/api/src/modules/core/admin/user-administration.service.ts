@@ -18,16 +18,12 @@ import {
 import { parseUpdateUserRolesInput } from './update-user-roles.input';
 
 export type AdminUserLifecycleState =
-  | 'ACTIVE'
-  | 'PENDING_FIRST_LOGIN'
-  | 'SUSPENDED'
-  | 'PROFILE_MISSING'
-  | 'LEGACY_UNLINKED';
+  'ACTIVE' | 'PENDING_FIRST_LOGIN' | 'SUSPENDED' | 'PROFILE_MISSING';
 
 export interface AdminUserSummary {
   id: string;
   profileId: string | null;
-  authSubject: string | null;
+  authSubject: string;
   email: string | null;
   phoneE164: string;
   firstName: string;
@@ -60,36 +56,22 @@ export class UserAdministrationService {
       const profilesBySubject = new Map(
         profiles.map((profile) => [profile.auth_subject, profile]),
       );
-      const matchedSubjects = new Set<string>();
 
-      const identitySummaries = identityUsers.map((user) => {
-        const profile = profilesBySubject.get(user.id) ?? null;
-        if (profile) {
-          matchedSubjects.add(profile.auth_subject);
-        }
-        return this.toIdentitySummary(user, profile);
-      });
-
-      const legacySummaries = profiles
-        .filter((profile) => !matchedSubjects.has(profile.auth_subject))
-        .map((profile) => this.toLegacySummary(profile));
-
-      return [...identitySummaries, ...legacySummaries].sort((left, right) => {
-        const leftLegacy = left.lifecycleState === 'LEGACY_UNLINKED' ? 1 : 0;
-        const rightLegacy = right.lifecycleState === 'LEGACY_UNLINKED' ? 1 : 0;
-        if (leftLegacy !== rightLegacy) {
-          return leftLegacy - rightLegacy;
-        }
-        const leftCode = left.studentCode ?? Number.MAX_SAFE_INTEGER;
-        const rightCode = right.studentCode ?? Number.MAX_SAFE_INTEGER;
-        if (leftCode !== rightCode) {
-          return leftCode - rightCode;
-        }
-        return `${left.firstName} ${left.lastName}`.localeCompare(
-          `${right.firstName} ${right.lastName}`,
-          'tr',
-        );
-      });
+      return identityUsers
+        .map((user) =>
+          this.toSummary(user, profilesBySubject.get(user.id) ?? null),
+        )
+        .sort((left, right) => {
+          const leftCode = left.studentCode ?? Number.MAX_SAFE_INTEGER;
+          const rightCode = right.studentCode ?? Number.MAX_SAFE_INTEGER;
+          if (leftCode !== rightCode) {
+            return leftCode - rightCode;
+          }
+          return `${left.firstName} ${left.lastName}`.localeCompare(
+            `${right.firstName} ${right.lastName}`,
+            'tr',
+          );
+        });
     } catch (error) {
       this.logger.error(
         'Kullanıcılar kimlik sunucusu üzerinden okunamadı.',
@@ -120,7 +102,7 @@ export class UserAdministrationService {
         ),
         this.userProfiles.findByAuthSubject(identityUserId),
       ]);
-      return this.toIdentitySummary(user, profile);
+      return this.toSummary(user, profile);
     } catch (error) {
       if (error instanceof IdentityProviderError && error.status === 404) {
         throw new NotFoundException(
@@ -136,7 +118,7 @@ export class UserAdministrationService {
     }
   }
 
-  private toIdentitySummary(
+  private toSummary(
     user: IdentityUserDetails,
     profile: UserProfile | null,
   ): AdminUserSummary {
@@ -163,25 +145,6 @@ export class UserAdministrationService {
       lifecycleState,
       initialPasswordChanged: user.initialPasswordChanged,
       roles: user.roles,
-    };
-  }
-
-  private toLegacySummary(profile: UserProfile): AdminUserSummary {
-    return {
-      id: profile.id,
-      profileId: profile.id,
-      authSubject: null,
-      email: profile.email,
-      phoneE164: profile.phone_e164,
-      firstName: profile.first_name,
-      lastName: profile.last_name,
-      studentCode: profile.student_code,
-      entryYear: profile.entry_year,
-      studentId: profile.student_id,
-      status: profile.status,
-      lifecycleState: 'LEGACY_UNLINKED',
-      initialPasswordChanged: false,
-      roles: [],
     };
   }
 }

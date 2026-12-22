@@ -742,19 +742,9 @@ h2 {
   background: #fdf3dc;
 }
 
-.user-status-PROFILE_MISSING,
-.user-status-LEGACY_UNLINKED {
+.user-status-PROFILE_MISSING {
   color: #7a2f1d;
   background: #f9e6e0;
-}
-
-.legacy-users-section {
-  margin-top: 44px;
-}
-
-.legacy-users-header h2 {
-  margin: 6px 0 8px;
-  font-size: 1.35rem;
 }
 
 .self-badge {
