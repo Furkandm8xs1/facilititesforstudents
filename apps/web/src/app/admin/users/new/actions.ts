@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+
 import { auth } from '@/auth';
 import { createUser } from '@/lib/api';
 
@@ -11,7 +13,7 @@ export interface CreateUserFormState {
 
 function formText(formData: FormData, name: string): string {
   const value = formData.get(name);
-  return typeof value === 'string' ? value : '';
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 export async function createUserAction(
@@ -30,16 +32,30 @@ export async function createUserAction(
     };
   }
 
+  const studentCode = Number.parseInt(formText(formData, 'studentCode'), 10);
+  const entryYearText = formText(formData, 'entryYear');
+  const entryYear = entryYearText
+    ? Number.parseInt(entryYearText, 10)
+    : undefined;
+  const email = formText(formData, 'email');
+
   try {
     const result = await createUser(session.apiAccessToken, {
       firstName: formText(formData, 'firstName'),
       lastName: formText(formData, 'lastName'),
+      ...(email ? { email } : {}),
       phoneE164: formText(formData, 'phoneE164'),
+      studentCode,
+      ...(entryYear !== undefined ? { entryYear } : {}),
       temporaryPassword: formText(formData, 'temporaryPassword'),
       roles: formData
         .getAll('roles')
         .filter((role): role is string => typeof role === 'string'),
     });
+
+    if (result.ok) {
+      revalidatePath('/admin/users');
+    }
 
     return {
       status: result.ok ? 'success' : 'error',

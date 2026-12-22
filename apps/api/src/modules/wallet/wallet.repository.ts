@@ -7,6 +7,9 @@ import { WalletRuleError } from './wallet.errors';
 export interface WalletAccountView {
   accountId: string;
   userProfileId: string;
+  studentCode: number | null;
+  studentId: string | null;
+  email: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -45,6 +48,9 @@ export interface WalletMutationResult {
 interface AccountRow {
   account_id: string;
   user_profile_id: string;
+  student_code: number | null;
+  student_id: string | null;
+  email: string | null;
   phone_e164: string;
   first_name: string;
   last_name: string;
@@ -101,10 +107,20 @@ interface ReversibleDepositRow extends AccountRow {
   reversed_by_entry_id: string | null;
 }
 
+function escapeLike(value: string): string {
+  return value
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_');
+}
+
 function accountView(row: AccountRow): WalletAccountView {
   return {
     accountId: row.account_id,
     userProfileId: row.user_profile_id,
+    studentCode: row.student_code,
+    studentId: row.student_id,
+    email: row.email,
     phoneE164: row.phone_e164,
     firstName: row.first_name,
     lastName: row.last_name,
@@ -169,19 +185,43 @@ export class WalletRepository {
     return result.rows.map(entryView);
   }
 
-  async searchAccounts(
-    phonePrefix: string | null,
-  ): Promise<WalletAccountView[]> {
-    if (!phonePrefix) {
+  async searchAccounts(query: string | null): Promise<WalletAccountView[]> {
+    if (!query) {
       return [];
     }
 
+    const isStudentCode =
+      /^[1-9][0-9]{0,2}$/.test(query) && Number.parseInt(query, 10) <= 170;
+
+    if (isStudentCode) {
+      const code = Number.parseInt(query, 10);
+      const result = await this.postgres.query<AccountRow>(
+        `${this.accountSelect()}
+        WHERE profile.student_code = $1
+          AND profile.status = 'ACTIVE'
+        ORDER BY profile.first_name, profile.last_name
+        LIMIT 20`,
+        [code],
+      );
+      return result.rows.map(accountView);
+    }
+
+    const textPattern = `%${escapeLike(query)}%`;
+    const phonePattern = `%${escapeLike(query.replace(/\s+/g, ''))}%`;
     const result = await this.postgres.query<AccountRow>(
       `${this.accountSelect()}
-      WHERE profile.phone_e164 LIKE $1 || '%'
-      ORDER BY profile.phone_e164
+      WHERE profile.student_id = $1
+         OR concat_ws(' ', profile.first_name, profile.last_name) ILIKE $2 ESCAPE '\\'
+         OR COALESCE(profile.email, '') ILIKE $2 ESCAPE '\\'
+         OR profile.phone_e164 ILIKE $3 ESCAPE '\\'
+      ORDER BY
+        (profile.student_id = $1) DESC,
+        (profile.status = 'ACTIVE') DESC,
+        profile.student_code ASC NULLS LAST,
+        profile.first_name,
+        profile.last_name
       LIMIT 20`,
-      [phonePrefix],
+      [query, textPattern, phonePattern],
     );
 
     return result.rows.map(accountView);
@@ -189,15 +229,15 @@ export class WalletRepository {
 
   async createCashDeposit(input: {
     actorSubject: string;
-    targetPhoneE164: string;
+    targetUserProfileId: string;
     amountMinor: bigint;
     idempotencyKey: string;
   }): Promise<WalletMutationResult> {
     return this.postgres.withTransaction(async (client) => {
       const actor = await this.findActor(client, input.actorSubject);
-      const target = await this.lockAccountByPhone(
+      const target = await this.lockAccountByProfileId(
         client,
-        input.targetPhoneE164,
+        input.targetUserProfileId,
       );
 
       if (!target) {
@@ -552,20 +592,6 @@ export class WalletRepository {
     return result.rows[0];
   }
 
-  private async lockAccountByPhone(
-    client: PoolClient,
-    phoneE164: string,
-  ): Promise<AccountRow | null> {
-    const result = await client.query<AccountRow>(
-      `${this.accountSelect()}
-      WHERE profile.phone_e164 = $1
-      FOR UPDATE OF account`,
-      [phoneE164],
-    );
-
-    return result.rows[0] ?? null;
-  }
-
   private async lockAccountByProfileId(
     client: PoolClient,
     userProfileId: string,
@@ -588,6 +614,9 @@ export class WalletRepository {
       `SELECT
         account.id AS account_id,
         profile.id AS user_profile_id,
+        profile.student_code,
+        profile.student_id,
+        profile.email,
         profile.phone_e164,
         profile.first_name,
         profile.last_name,
@@ -664,6 +693,9 @@ export class WalletRepository {
     return `SELECT
       account.id AS account_id,
       profile.id AS user_profile_id,
+      profile.student_code,
+      profile.student_id,
+      profile.email,
       profile.phone_e164,
       profile.first_name,
       profile.last_name,

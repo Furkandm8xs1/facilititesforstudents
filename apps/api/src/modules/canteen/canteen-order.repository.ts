@@ -27,6 +27,8 @@ export interface CanteenOrderView {
   totalMinor: string;
   customerName: string;
   customerPhone: string;
+  customerStudentCode: number | null;
+  customerStudentId: string | null;
   items: CanteenOrderItemView[];
   createdAt: Date;
   updatedAt: Date;
@@ -40,6 +42,8 @@ interface OrderRow {
   total_minor: string;
   customer_name: string;
   customer_phone: string;
+  customer_student_code: number | null;
+  customer_student_id: string | null;
   items: Array<{
     productId: string;
     productName: string;
@@ -116,6 +120,8 @@ function orderView(row: OrderRow): CanteenOrderView {
     totalMinor: row.total_minor,
     customerName: row.customer_name,
     customerPhone: row.customer_phone,
+    customerStudentCode: row.customer_student_code,
+    customerStudentId: row.customer_student_id,
     items: row.items,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -686,6 +692,8 @@ export class CanteenOrderRepository {
       orders.total_minor::text,
       concat_ws(' ', profile.first_name, profile.last_name) AS customer_name,
       profile.phone_e164 AS customer_phone,
+      profile.student_code AS customer_student_code,
+      profile.student_id AS customer_student_id,
       json_agg(
         json_build_object(
           'productId', item.product_id,

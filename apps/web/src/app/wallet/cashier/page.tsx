@@ -22,7 +22,11 @@ const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
 export default async function CashierWalletPage({
   searchParams,
 }: {
-  searchParams: Promise<{ phone?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    phone?: string | string[];
+    accountId?: string | string[];
+  }>;
 }) {
   const session = await auth();
 
@@ -34,19 +38,32 @@ export default async function CashierWalletPage({
     redirect('/');
   }
 
-  const rawPhone = (await searchParams).phone;
-  const phone =
-    typeof rawPhone === 'string' ? rawPhone.replaceAll(' ', '') : '';
+  const resolvedParams = await searchParams;
+  const rawQuery = resolvedParams.q ?? resolvedParams.phone;
+  const query = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+  const requestedAccountId =
+    typeof resolvedParams.accountId === 'string'
+      ? resolvedParams.accountId.trim()
+      : '';
   const [accounts, currentUser] = await Promise.all([
-    searchCashierWallets(session.apiAccessToken, phone),
+    searchCashierWallets(session.apiAccessToken, query),
     getCurrentUser(session.apiAccessToken),
   ]);
   const selectedAccount =
-    accounts.find((account) => account.phoneE164 === phone) ??
+    (requestedAccountId
+      ? accounts.find((account) => account.accountId === requestedAccountId)
+      : undefined) ??
+    accounts.find(
+      (account) =>
+        account.phoneE164 === query ||
+        (account.email && account.email.toLowerCase() === query.toLowerCase()),
+    ) ??
     (accounts.length === 1 ? accounts[0] : null);
   const wallet = selectedAccount
     ? await getCashierWallet(session.apiAccessToken, selectedAccount.accountId)
-    : null;
+    : requestedAccountId
+      ? await getCashierWallet(session.apiAccessToken, requestedAccountId)
+      : null;
   const isOwnWallet =
     wallet?.account.userProfileId === currentUser?.profile?.id;
   const cashEntries =
@@ -66,8 +83,9 @@ export default async function CashierWalletPage({
           <p className="eyebrow">Cüzdan kasası</p>
           <h1>Nakit bakiyeyi güvenle kaydet.</h1>
           <p className="intro">
-            Kullanıcıyı telefonuyla bul. Yükleme anında ortak bakiyesine yansır;
-            hatalı yüklemeler gerekçeyle tam olarak geri alınır.
+            Kullanıcıyı talebe kodu (ör. 26), ad-soyad, e-posta veya telefonla
+            bul. Yükleme anında ortak bakiyesine yansır; hatalı yüklemeler
+            gerekçeyle tam olarak geri alınır.
           </p>
         </div>
       </header>
@@ -78,14 +96,18 @@ export default async function CashierWalletPage({
       >
         <div>
           <p className="eyebrow">Kullanıcı bul</p>
-          <h2 id="cashier-search-title">Telefon numarasıyla ara</h2>
+          <h2 id="cashier-search-title">
+            Talebe kodu, ad, e-posta veya telefonla ara
+          </h2>
         </div>
         <Form action="/wallet/cashier" className="search-form">
           <input
-            name="phone"
-            type="tel"
-            defaultValue={phone}
-            placeholder="+905551112233"
+            name="q"
+            type="search"
+            minLength={1}
+            maxLength={100}
+            defaultValue={query}
+            placeholder="Talebe kodu (ör. 26), ad, e-posta veya telefon…"
             autoComplete="off"
             required
           />
@@ -93,9 +115,9 @@ export default async function CashierWalletPage({
         </Form>
       </section>
 
-      {phone && accounts.length === 0 ? (
+      {query && accounts.length === 0 && !wallet ? (
         <p className="empty-state" role="status">
-          Bu telefon numarasıyla bir kullanıcı bulunamadı.
+          Bu aramayla eşleşen bir kullanıcı bulunamadı.
         </p>
       ) : null}
 
@@ -103,13 +125,18 @@ export default async function CashierWalletPage({
         <div className="wallet-search-results">
           {accounts.map((account) => (
             <Link
-              href={`/wallet/cashier?phone=${encodeURIComponent(account.phoneE164)}`}
+              href={`/wallet/cashier?q=${encodeURIComponent(query)}&accountId=${encodeURIComponent(account.accountId)}`}
               key={account.accountId}
             >
               <strong>
+                {account.studentCode != null ? `#${account.studentCode} ` : ''}
                 {account.firstName} {account.lastName}
               </strong>
-              <span>{account.phoneE164}</span>
+              <span>
+                {[account.studentId, account.phoneE164, account.email]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </Link>
           ))}
         </div>
@@ -124,9 +151,20 @@ export default async function CashierWalletPage({
             <div>
               <p className="eyebrow">Seçili cüzdan</p>
               <h2 id="cashier-account-title">
+                {wallet.account.studentCode != null
+                  ? `#${wallet.account.studentCode} `
+                  : ''}
                 {wallet.account.firstName} {wallet.account.lastName}
               </h2>
-              <span>{wallet.account.phoneE164}</span>
+              <span>
+                {[
+                  wallet.account.studentId,
+                  wallet.account.phoneE164,
+                  wallet.account.email,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </div>
             <div className="cashier-balance">
               <span>Kullanılabilir</span>
@@ -145,7 +183,7 @@ export default async function CashierWalletPage({
               Bu kullanıcı aktif olmadığı için bakiye yüklenemez.
             </p>
           ) : (
-            <CashDepositForm phoneE164={wallet.account.phoneE164} />
+            <CashDepositForm userProfileId={wallet.account.userProfileId} />
           )}
 
           <div className="cash-history">

@@ -621,8 +621,8 @@ h2 {
 .user-table-summary {
   display: grid;
   grid-template-columns:
-    64px minmax(190px, 1.5fr) minmax(150px, 1fr) 110px 90px
-    120px;
+    64px minmax(190px, 1.5fr) minmax(160px, 1fr) 150px 84px
+    112px;
   gap: 16px;
   align-items: center;
 }
@@ -664,6 +664,27 @@ h2 {
   font-size: 0.82rem;
 }
 
+.user-row-contact {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.user-row-contact > strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-row-contact > small {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
 .user-row-number {
   font-variant-numeric: tabular-nums;
 }
@@ -701,12 +722,29 @@ h2 {
 }
 
 .self-badge,
+.student-code-badge,
 .user-status {
   width: fit-content;
   padding: 6px 9px;
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 800;
+}
+
+.student-code-badge {
+  color: var(--accent);
+  background: #e6f0ea;
+  font-variant-numeric: tabular-nums;
+}
+
+.user-status-PENDING_FIRST_LOGIN {
+  color: #8a5600;
+  background: #fdf3dc;
+}
+
+.user-status-PROFILE_MISSING {
+  color: #7a2f1d;
+  background: #f9e6e0;
 }
 
 .self-badge {

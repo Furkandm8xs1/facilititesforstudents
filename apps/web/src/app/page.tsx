@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { redirect } from 'next/navigation';
 
 import { auth, signOut } from '@/auth';
@@ -53,10 +52,21 @@ export default async function Home() {
   const displayName = currentUser?.profile
     ? `${currentUser.profile.first_name} ${currentUser.profile.last_name}`
     : (session.user.name ?? 'Yurt kullanıcısı');
-  const phone =
-    currentUser?.profile?.phone_e164 ??
-    currentUser?.identity.preferredUsername ??
-    'Profil kaydı bekleniyor';
+  const studentTag =
+    currentUser?.profile?.student_code != null
+      ? currentUser.profile.student_id
+        ? `#${currentUser.profile.student_code} (${currentUser.profile.student_id})`
+        : `#${currentUser.profile.student_code}`
+      : null;
+  const contactParts = [
+    studentTag,
+    currentUser?.profile?.phone_e164 ?? currentUser?.identity.preferredUsername,
+    currentUser?.profile?.email,
+  ].filter((part): part is string => Boolean(part));
+  const accountSubtitle =
+    contactParts.length > 0
+      ? [...new Set(contactParts)].join(' · ')
+      : 'Profil kaydı bekleniyor';
 
   return (
     <main className="portal-shell">
@@ -90,7 +100,7 @@ export default async function Home() {
       <nav className="account-bar" aria-label="Hesap bilgileri">
         <div>
           <strong>{displayName}</strong>
-          <span>{phone}</span>
+          <span>{accountSubtitle}</span>
         </div>
         <div className="account-actions">
           <span className="role-count">{session.user.roles.length} yetki</span>

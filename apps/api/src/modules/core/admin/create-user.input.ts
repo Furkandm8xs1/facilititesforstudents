@@ -17,12 +17,27 @@ export type AssignableUserRole = (typeof ASSIGNABLE_USER_ROLES)[number];
 export interface CreateUserInput {
   firstName: string;
   lastName: string;
+  email: string | null;
   phoneE164: string;
+  studentCode: number;
+  entryYear: number;
   temporaryPassword: string;
   roles: AssignableUserRole[];
 }
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9][0-9]{7,14}$/;
+
+function isStrongPassword(password: string): boolean {
+  return (
+    password.length >= 10 &&
+    password.length <= 128 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password) &&
+    /[^A-Za-z0-9]/.test(password)
+  );
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -32,6 +47,16 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function parseInteger(raw: unknown): number {
+  if (typeof raw === 'number') {
+    return raw;
+  }
+  if (typeof raw === 'string' && /^[0-9]+$/.test(raw.trim())) {
+    return Number.parseInt(raw.trim(), 10);
+  }
+  return Number.NaN;
+}
+
 export function parseCreateUserInput(value: unknown): CreateUserInput {
   if (!isRecord(value)) {
     throw new BadRequestException('Kullanıcı bilgileri gönderilmelidir.');
@@ -39,7 +64,17 @@ export function parseCreateUserInput(value: unknown): CreateUserInput {
 
   const firstName = text(value.firstName);
   const lastName = text(value.lastName);
+  const rawEmail = text(value.email).toLowerCase();
   const phoneE164 = text(value.phoneE164).replaceAll(' ', '');
+  const studentCode = parseInteger(value.studentCode);
+  const rawEntryYear =
+    typeof value.entryYear === 'string'
+      ? value.entryYear.trim()
+      : value.entryYear;
+  const entryYear =
+    rawEntryYear === undefined || rawEntryYear === null || rawEntryYear === ''
+      ? new Date().getFullYear()
+      : parseInteger(rawEntryYear);
   const temporaryPassword =
     typeof value.temporaryPassword === 'string' ? value.temporaryPassword : '';
   const requestedRoles = Array.isArray(value.roles) ? value.roles : [];
@@ -58,13 +93,35 @@ export function parseCreateUserInput(value: unknown): CreateUserInput {
     errors.lastName = 'Soyad 1-80 karakter arasında olmalıdır.';
   }
 
-  if (!phonePattern.test(phoneE164)) {
-    errors.phoneE164 = 'Telefon +905551112233 biçiminde olmalıdır.';
+  if (rawEmail && (rawEmail.length > 254 || !emailPattern.test(rawEmail))) {
+    errors.email = 'Geçerli bir e-posta adresi girin veya boş bırakın.';
   }
 
-  if (temporaryPassword.length < 10 || temporaryPassword.length > 128) {
+  if (!phonePattern.test(phoneE164)) {
+    errors.phoneE164 =
+      'Telefon +905551112233 biçiminde ülke koduyla olmalıdır.';
+  }
+
+  if (
+    !Number.isSafeInteger(studentCode) ||
+    studentCode < 1 ||
+    studentCode > 170
+  ) {
+    errors.studentCode =
+      'Talebe kodu 1 ile 170 arasında bir tam sayı olmalıdır.';
+  }
+
+  if (
+    !Number.isSafeInteger(entryYear) ||
+    entryYear < 2000 ||
+    entryYear > 2100
+  ) {
+    errors.entryYear = 'Giriş yılı 2000 ile 2100 arasında 4 haneli olmalıdır.';
+  }
+
+  if (!isStrongPassword(temporaryPassword)) {
     errors.temporaryPassword =
-      'Geçici parola 10-128 karakter arasında olmalıdır.';
+      'Geçici parola 10-128 karakter olmalı; büyük harf, küçük harf, rakam ve sembol içermelidir.';
   }
 
   if (
@@ -82,5 +139,14 @@ export function parseCreateUserInput(value: unknown): CreateUserInput {
     });
   }
 
-  return { firstName, lastName, phoneE164, temporaryPassword, roles };
+  return {
+    firstName,
+    lastName,
+    email: rawEmail || null,
+    phoneE164,
+    studentCode,
+    entryYear,
+    temporaryPassword,
+    roles,
+  };
 }

@@ -103,7 +103,7 @@ export async function manageLaundryAction(
       result =
         intent === 'create'
           ? await createLaundryLoad(session.apiAccessToken, {
-              phoneE164: formText(formData, 'phoneE164'),
+              userProfileId: formText(formData, 'userProfileId'),
               ...machine,
             })
           : await transferLaundryLoad(
@@ -190,11 +190,14 @@ export async function searchLaundryCustomersAction(
     };
   }
 
-  const phone = formText(formData, 'phone').replaceAll(' ', '');
-  if (!/^\+[1-9][0-9]{7,14}$/.test(phone)) {
+  const query = formText(formData, 'query').replace(/\s+/g, ' ');
+  const isShortStudentCode =
+    /^[1-9][0-9]{0,2}$/.test(query) && Number.parseInt(query, 10) <= 170;
+  if (!isShortStudentCode && query.length < 2) {
     return {
       status: 'error',
-      message: 'Telefon numarasını +905551112233 biçiminde gir.',
+      message:
+        'Arama için talebe kodu (1-170) ya da en az 2 karakter gir (ad, e-posta veya telefon).',
       customers: [],
     };
   }
@@ -202,13 +205,13 @@ export async function searchLaundryCustomersAction(
   try {
     const customers = await searchLaundryCustomers(
       session.apiAccessToken,
-      phone,
+      query,
     );
     return {
       status: 'success',
       message: customers.length
         ? `${customers.length} öğrenci bulundu.`
-        : 'Bu telefonla aktif bir öğrenci bulunamadı.',
+        : 'Bu aramayla eşleşen aktif bir öğrenci bulunamadı.',
       customers,
     };
   } catch {

@@ -52,15 +52,24 @@ export function NewLoadForm({
   return (
     <form className="laundry-operation-form" action={formAction}>
       <input type="hidden" name="intent" value="create" />
-      <input type="hidden" name="phoneE164" value={customer.phoneE164} />
+      <input
+        type="hidden"
+        name="userProfileId"
+        value={customer.userProfileId}
+      />
       <input ref={idempotencyRef} type="hidden" name="idempotencyKey" />
       <header>
         <div>
           <span>Seçili kullanıcı</span>
           <strong>
+            {customer.studentCode != null ? `#${customer.studentCode} ` : ''}
             {customer.firstName} {customer.lastName}
           </strong>
-          <small>{customer.phoneE164}</small>
+          <small>
+            {[customer.studentId, customer.phoneE164, customer.email]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
         </div>
         <strong>{price}</strong>
       </header>

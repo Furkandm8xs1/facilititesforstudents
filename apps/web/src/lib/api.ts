@@ -6,9 +6,13 @@ export interface CurrentUserResponse {
   };
   profile: {
     id: string;
+    email?: string | null;
     phone_e164: string;
     first_name: string;
     last_name: string;
+    student_code?: number | null;
+    entry_year?: number | null;
+    student_id?: string | null;
     status: 'ACTIVE' | 'SUSPENDED' | 'DEPARTED';
   } | null;
 }
@@ -16,7 +20,10 @@ export interface CurrentUserResponse {
 export interface CreateUserPayload {
   firstName: string;
   lastName: string;
+  email?: string;
   phoneE164: string;
+  studentCode: number;
+  entryYear?: number;
   temporaryPassword: string;
   roles: string[];
 }
@@ -27,13 +34,23 @@ export interface CreateUserResult {
   errors?: Record<string, string>;
 }
 
+export type AdminUserLifecycleState =
+  'ACTIVE' | 'PENDING_FIRST_LOGIN' | 'SUSPENDED' | 'PROFILE_MISSING';
+
 export interface AdminUser {
   id: string;
+  profileId: string | null;
   authSubject: string;
+  email: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
+  studentCode: number | null;
+  entryYear: number | null;
+  studentId: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'DEPARTED';
+  lifecycleState: AdminUserLifecycleState;
+  initialPasswordChanged: boolean;
   roles: string[];
 }
 
@@ -46,6 +63,9 @@ export interface UserRoleMutationResult {
 export interface WalletAccount {
   accountId: string;
   userProfileId: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  email?: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -145,6 +165,10 @@ export type LaundryMachineType = 'WASH' | 'DRY';
 
 export interface LaundryOwner {
   id?: string;
+  userProfileId: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  email?: string | null;
   phoneE164: string;
   firstName: string;
   lastName: string;
@@ -168,6 +192,9 @@ export interface LaundryLoad {
   status: string;
   owner?: LaundryOwner;
   ownerUserProfileId?: string;
+  studentCode?: number | null;
+  studentId?: string | null;
+  customerEmail?: string | null;
   phoneE164?: string;
   customerName?: string;
   runs: LaundryRun[];
@@ -257,6 +284,8 @@ export interface CanteenOrder {
   totalMinor: string;
   customerName: string;
   customerPhone: string;
+  customerStudentCode?: number | null;
+  customerStudentId?: string | null;
   items: Array<{
     productId: string;
     productName: string;
@@ -386,14 +415,14 @@ export async function getWalletOverview(
 
 export async function searchCashierWallets(
   accessToken: string,
-  phone: string,
+  query: string,
 ): Promise<WalletAccount[]> {
-  if (!phone) {
+  if (!query) {
     return [];
   }
 
   const response = await fetch(
-    `${process.env.API_BASE_URL}/wallet/cashier/accounts?phone=${encodeURIComponent(phone)}`,
+    `${process.env.API_BASE_URL}/wallet/cashier/accounts?q=${encodeURIComponent(query)}`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
@@ -429,7 +458,7 @@ export async function getCashierWallet(
 export function createCashDeposit(
   accessToken: string,
   payload: {
-    phoneE164: string;
+    userProfileId: string;
     amountTl: string;
     idempotencyKey: string;
   },
@@ -797,9 +826,9 @@ export async function getLaundryManagement(
 
 export async function searchLaundryCustomers(
   accessToken: string,
-  phone: string,
+  query: string,
 ): Promise<LaundryOwner[]> {
-  if (!phone) {
+  if (!query) {
     return [];
   }
 
@@ -811,7 +840,7 @@ export async function searchLaundryCustomers(
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ phone }),
+      body: JSON.stringify({ query }),
       cache: 'no-store',
     },
   );
@@ -833,7 +862,7 @@ export async function searchLaundryCustomers(
 export function createLaundryLoad(
   accessToken: string,
   payload: {
-    phoneE164: string;
+    userProfileId: string;
     machineType: LaundryMachineType;
     machineNumber: number;
     idempotencyKey: string;

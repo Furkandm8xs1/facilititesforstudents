@@ -34,8 +34,8 @@ export class LaundryService {
   }
 
   searchCustomers(rawInput: unknown) {
-    const phone = parseCustomerSearchInput(rawInput);
-    return this.handle(() => this.laundry.searchCustomers(phone));
+    const query = parseCustomerSearchInput(rawInput);
+    return this.handle(() => this.laundry.searchCustomers(query));
   }
 
   createLoad(subject: string, rawInput: unknown) {
@@ -91,7 +91,7 @@ export class LaundryService {
           );
         case 'CUSTOMER_NOT_FOUND':
           throw new NotFoundException(
-            'Bu telefon numarasıyla kullanıcı ve cüzdan bulunamadı.',
+            'Seçilen kullanıcı ve cüzdan kaydı bulunamadı.',
           );
         case 'CUSTOMER_NOT_ACTIVE':
           throw new ConflictException('Kullanıcının profili aktif değil.');

@@ -38,7 +38,7 @@ export default async function UsersPage() {
           <p className="eyebrow">Kullanıcı yönetimi</p>
           <h1>Kullanıcılar</h1>
           <p className="intro">
-            İlk şifre değişimini tamamlamış portal kullanıcılarını görüntüle.
+            Yeni oluşturulan ve aktif tüm portal kullanıcılarını görüntüle.
             Rollerini görmek ve düzenlemek için kullanıcı satırına tıkla.
           </p>
         </div>
@@ -74,16 +74,14 @@ export default async function UsersPage() {
           edip tekrar deneyin.
         </p>
       ) : users.length === 0 ? (
-        <p className="empty-state">
-          İlk şifre değişimini tamamlamış kullanıcı bulunmuyor.
-        </p>
+        <p className="empty-state">Henüz kayıtlı kullanıcı bulunmuyor.</p>
       ) : (
         <section className="user-table" aria-label="Portal kullanıcıları">
           <div className="user-table-grid">
             <div className="user-table-header" aria-hidden="true">
-              <span>Sıra</span>
+              <span>Kod</span>
               <span>Ad soyad</span>
-              <span>Telefon</span>
+              <span>Telefon / E-posta</span>
               <span>Durum</span>
               <span>Roller</span>
               <span />

@@ -9,17 +9,19 @@ import {
   parseTransferInput,
 } from './laundry.input';
 
+const userProfileId = '8c96fef3-bf77-470e-ae6a-22103df6dd3d';
+
 describe('laundry input', () => {
   it('accepts valid wash and dry machine ranges', () => {
     expect(
       parseStartRunInput({
-        phoneE164: '+905551112233',
+        userProfileId,
         machineType: 'wash',
         machineNumber: 7,
         idempotencyKey: 'load-request-1',
       }),
     ).toEqual({
-      phoneE164: '+905551112233',
+      userProfileId,
       machineType: 'WASH',
       machineNumber: 7,
       idempotencyKey: 'load-request-1',
@@ -69,9 +71,20 @@ describe('laundry input', () => {
     });
   });
 
-  it('accepts customer search phone only from a request body', () => {
+  it('accepts customer search query by student code, name, email, or phone from a request body', () => {
+    expect(parseCustomerSearchInput({ query: '5' })).toBe('5');
+    expect(parseCustomerSearchInput({ query: '26' })).toBe('26');
+    expect(parseCustomerSearchInput({ query: '  Ahmet   Çetin ' })).toBe(
+      'Ahmet Çetin',
+    );
+    expect(parseCustomerSearchInput({ query: 'ahmet@example.com' })).toBe(
+      'ahmet@example.com',
+    );
     expect(parseCustomerSearchInput({ phone: '+905551112233' })).toBe(
       '+905551112233',
+    );
+    expect(() => parseCustomerSearchInput({ query: 'a' })).toThrow(
+      BadRequestException,
     );
     expect(() => parseCustomerSearchInput('+905551112233')).toThrow(
       BadRequestException,

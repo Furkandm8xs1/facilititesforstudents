@@ -1,13 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 
-const phonePattern = /^\+[1-9][0-9]{7,14}$/;
-const phoneSearchPattern = /^\+[1-9][0-9]{2,14}$/;
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const studentCodeQueryPattern = /^[1-9][0-9]{0,2}$/;
 const maxWholeTl = 92_233_720_368_547_758n;
 
 export interface CashDepositInput {
-  phoneE164: string;
+  userProfileId: string;
   amountMinor: bigint;
   idempotencyKey: string;
 }
@@ -48,13 +47,13 @@ export function parseCashDepositInput(value: unknown): CashDepositInput {
     throw new BadRequestException('Nakit yükleme bilgileri gönderilmelidir.');
   }
 
-  const phoneE164 = text(value.phoneE164).replaceAll(' ', '');
+  const userProfileId = text(value.userProfileId);
   const amountTl = text(value.amountTl);
   const errors: Record<string, string> = {};
   const idempotencyKey = parseIdempotencyKey(value.idempotencyKey, errors);
 
-  if (!phonePattern.test(phoneE164)) {
-    errors.phoneE164 = 'Telefon +905551112233 biçiminde olmalıdır.';
+  if (!uuidPattern.test(userProfileId)) {
+    errors.userProfileId = 'Geçerli bir kullanıcı seçilmelidir.';
   }
 
   if (!/^[1-9][0-9]*$/.test(amountTl)) {
@@ -77,7 +76,7 @@ export function parseCashDepositInput(value: unknown): CashDepositInput {
     validationError(errors);
   }
 
-  return { phoneE164, amountMinor, idempotencyKey };
+  return { userProfileId, amountMinor, idempotencyKey };
 }
 
 export function parseCashDepositReversalInput(
@@ -108,20 +107,23 @@ export function parseCashDepositReversalInput(
   return { entryId, reason, idempotencyKey };
 }
 
-export function parsePhoneSearch(value: unknown): string | null {
-  const phone = text(value).replaceAll(' ', '');
+export function parseAccountSearch(value: unknown): string | null {
+  const query = text(value).replace(/\s+/g, ' ');
 
-  if (!phone) {
+  if (!query) {
     return null;
   }
 
-  if (!phoneSearchPattern.test(phone)) {
+  const isShortStudentCode =
+    studentCodeQueryPattern.test(query) && Number.parseInt(query, 10) <= 170;
+
+  if (!isShortStudentCode && (query.length < 2 || query.length > 100)) {
     throw new BadRequestException(
-      'Arama için ülke koduyla en az üç rakam girin.',
+      'Arama için talebe kodu (1-170) ya da en az 2 karakter girin.',
     );
   }
 
-  return phone;
+  return query;
 }
 
 export function parseWalletAccountId(value: unknown): string {

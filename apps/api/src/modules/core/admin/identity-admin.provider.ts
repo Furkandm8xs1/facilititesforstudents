@@ -1,9 +1,20 @@
 import type { AppRole } from '../../../auth/app-role';
-import type { AssignableUserRole, CreateUserInput } from './create-user.input';
+import type { AssignableUserRole } from './create-user.input';
+
+export interface CreateIdentityUserInput {
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phoneE164: string;
+  studentId: string;
+  temporaryPassword: string;
+}
 
 export interface IdentityUserDetails {
   id: string;
   username: string;
+  email: string | null;
+  phoneE164: string;
   firstName: string;
   lastName: string;
   enabled: boolean;
@@ -23,7 +34,7 @@ export class IdentityProviderError extends Error {
 
 export abstract class IdentityAdminProvider {
   abstract createUser(
-    input: CreateUserInput,
+    input: CreateIdentityUserInput,
     roles: AppRole[],
   ): Promise<string>;
 

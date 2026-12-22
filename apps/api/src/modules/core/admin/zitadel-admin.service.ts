@@ -5,9 +5,9 @@ import type { AppRole } from '../../../auth/app-role';
 import {
   ASSIGNABLE_USER_ROLES,
   type AssignableUserRole,
-  type CreateUserInput,
 } from './create-user.input';
 import {
+  type CreateIdentityUserInput,
   IdentityAdminProvider,
   IdentityProviderError,
   type IdentityUserDetails,
@@ -20,6 +20,8 @@ interface ZitadelHumanProfile {
 
 interface ZitadelHumanDetails {
   profile?: ZitadelHumanProfile;
+  email?: { email?: string };
+  phone?: { phone?: string };
   passwordChangeRequired?: boolean;
 }
 
@@ -80,7 +82,9 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     this.orgId = orgId || undefined;
     this.internalEmailDomain = (
       config.get<string>('ZITADEL_INTERNAL_EMAIL_DOMAIN') ?? 'hizmet.local'
-    ).trim();
+    )
+      .trim()
+      .toLowerCase();
 
     if (!this.baseUrl || !this.adminToken || !this.projectId) {
       throw new Error(
@@ -89,9 +93,14 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     }
   }
 
-  async createUser(input: CreateUserInput, roles: AppRole[]): Promise<string> {
-    const phoneDigits = input.phoneE164.replace(/[^0-9]/g, '');
+  async createUser(
+    input: CreateIdentityUserInput,
+    roles: AppRole[],
+  ): Promise<string> {
     const roleKeys = [...new Set<string>(roles)];
+    const zitadelEmail =
+      input.email ??
+      `s${input.studentId.toLowerCase()}@${this.internalEmailDomain}`;
     let userId: string | undefined;
 
     try {
@@ -105,7 +114,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
             familyName: input.lastName,
           },
           email: {
-            email: `${phoneDigits}@${this.internalEmailDomain}`,
+            email: zitadelEmail,
             isVerified: true,
           },
           phone: {
@@ -122,7 +131,7 @@ export class ZitadelAdminService extends IdentityAdminProvider {
       if (response.status === 409) {
         throw new IdentityProviderError(
           409,
-          'Bu telefon numarasıyla bir hesap zaten var.',
+          'Bu telefon numarası veya e-posta adresiyle bir hesap zaten var.',
         );
       }
 
@@ -320,9 +329,25 @@ export class ZitadelAdminService extends IdentityAdminProvider {
     user: ZitadelUserRecord,
     roles: string[],
   ): IdentityUserDetails {
+    const username = (user.username ?? user.preferredLoginName ?? '').trim();
+    const rawEmail = (user.human?.email?.email ?? '').trim().toLowerCase();
+    const internalSuffix = `@${this.internalEmailDomain}`;
+    const email =
+      rawEmail && !rawEmail.endsWith(internalSuffix)
+        ? rawEmail
+        : username.includes('@') &&
+            !username.toLowerCase().endsWith(internalSuffix)
+          ? username
+          : null;
+    const phoneE164 =
+      (user.human?.phone?.phone ?? '').trim() ||
+      (username.startsWith('+') ? username : '');
+
     return {
       id: this.extractUserId(user),
-      username: (user.username ?? user.preferredLoginName ?? '').trim(),
+      username,
+      email,
+      phoneE164,
       firstName: user.human?.profile?.givenName?.trim() ?? '',
       lastName: user.human?.profile?.familyName?.trim() ?? '',
       enabled: user.state === 'USER_STATE_ACTIVE',

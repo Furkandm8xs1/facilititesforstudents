@@ -119,7 +119,16 @@ export function LaundryLoadCard({
   const ownerName = load.owner
     ? `${load.owner.firstName} ${load.owner.lastName}`
     : (load.customerName ?? 'Laundry kullanıcısı');
+  const ownerCode = load.owner?.studentCode ?? load.studentCode;
+  const ownerStudentId = load.owner?.studentId ?? load.studentId;
   const ownerPhone = load.owner?.phoneE164 ?? load.phoneE164;
+  const ownerDetails = [
+    ownerCode != null ? `#${ownerCode}` : null,
+    ownerStudentId,
+    ownerPhone,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const activeRuns = load.runs.filter((run) => !run.removedAt);
   const isActive = !load.completedAt && !load.refundedAt;
@@ -138,7 +147,7 @@ export function LaundryLoadCard({
           {showOwner ? (
             <>
               <strong>{ownerName}</strong>
-              {ownerPhone ? <small>{ownerPhone}</small> : null}
+              {ownerDetails ? <small>{ownerDetails}</small> : null}
             </>
           ) : (
             <strong>

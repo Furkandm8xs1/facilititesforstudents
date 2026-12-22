@@ -10,8 +10,8 @@ export class CashierWalletController {
   constructor(private readonly wallet: WalletService) {}
 
   @Get('accounts')
-  searchAccounts(@Query('phone') phone: unknown) {
-    return this.wallet.searchAccounts(phone);
+  searchAccounts(@Query('q') query: unknown, @Query('phone') phone: unknown) {
+    return this.wallet.searchAccounts(query ?? phone);
   }
 
   @Get('accounts/:accountId')
