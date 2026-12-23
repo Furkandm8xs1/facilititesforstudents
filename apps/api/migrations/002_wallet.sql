@@ -1,4 +1,4 @@
-CREATE TABLE wallet.account (
+CREATE TABLE IF NOT EXISTS wallet.account (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_profile_id uuid NOT NULL UNIQUE REFERENCES core.user_profile(id),
   currency text NOT NULL DEFAULT 'TRY' CHECK (currency = 'TRY'),
@@ -8,7 +8,7 @@ CREATE TABLE wallet.account (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE wallet.ledger_entry (
+CREATE TABLE IF NOT EXISTS wallet.ledger_entry (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   account_id uuid NOT NULL REFERENCES wallet.account(id),
   entry_type text NOT NULL CHECK (
@@ -63,10 +63,10 @@ CREATE TABLE wallet.ledger_entry (
   )
 );
 
-CREATE INDEX ledger_entry_account_created_idx
+CREATE INDEX IF NOT EXISTS ledger_entry_account_created_idx
   ON wallet.ledger_entry (account_id, created_at DESC, id DESC);
 
-CREATE INDEX ledger_entry_actor_created_idx
+CREATE INDEX IF NOT EXISTS ledger_entry_actor_created_idx
   ON wallet.ledger_entry (actor_user_profile_id, created_at DESC)
   WHERE actor_user_profile_id IS NOT NULL;
 
@@ -79,6 +79,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS ledger_entry_immutable ON wallet.ledger_entry;
 CREATE TRIGGER ledger_entry_immutable
 BEFORE UPDATE OR DELETE ON wallet.ledger_entry
 FOR EACH ROW EXECUTE FUNCTION wallet.reject_ledger_mutation();
@@ -95,6 +96,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS create_wallet_account_after_user ON core.user_profile;
 CREATE TRIGGER create_wallet_account_after_user
 AFTER INSERT ON core.user_profile
 FOR EACH ROW EXECUTE FUNCTION wallet.create_account_for_user();

@@ -1,10 +1,6 @@
 # `canteen` Schema — Store, Catalog and Orders
 
-Created by
-[`003_canteen_catalog.sql`](../../apps/api/migrations/003_canteen_catalog.sql)
-and [`004_canteen_orders.sql`](../../apps/api/migrations/004_canteen_orders.sql);
-the order workflow was simplified by
-[`005_simplify_canteen_orders.sql`](../../apps/api/migrations/005_simplify_canteen_orders.sql).
+Created by [`003_canteen.sql`](../../apps/api/migrations/003_canteen.sql).
 
 The tables form two groups that meet at `canteen.product`:
 
@@ -264,9 +260,8 @@ Immutable audit trail of catalog changes.
 | `updated_at`               | `timestamptz` | no   | `now()`             |                                                                                  |
 
 > [!NOTE]
-> Migration `004` originally also had `ACCEPTED` / `REJECTED` statuses and a
-> six-digit `delivery_code`. Migration `005` removed them: orders are now
-> captured from the wallet immediately when placed.
+> Orders are captured from the wallet immediately when placed (no separate
+> acceptance step or delivery code).
 
 | Index                                       | Columns                                                |
 | ------------------------------------------- | ------------------------------------------------------ |
