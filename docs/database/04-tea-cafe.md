@@ -45,10 +45,10 @@ erDiagram
 
 ### Reading the diagram
 
-| Relationship                      | Cardinality | Meaning                                                             |
-| --------------------------------- | ----------- | ------------------------------------------------------------------- |
-| `service_unit` → `brew`           | 1 : N       | A tea & cafe unit hosts many brews over time.                       |
-| `user_profile` → `brew` (creator) | 1 : N       | Every brew records who started it (mandatory).                      |
+| Relationship                      | Cardinality | Meaning                                                                               |
+| --------------------------------- | ----------- | ------------------------------------------------------------------------------------- |
+| `service_unit` → `brew`           | 1 : N       | A tea & cafe unit hosts many brews over time.                                         |
+| `user_profile` → `brew` (creator) | 1 : N       | Every brew records who started it (mandatory).                                        |
 | `user_profile` → `brew` (deleter) | 1 : 0..N    | Set when a user deletes a brew; `NULL` while live or when auto-expired by the system. |
 
 | Child column (holds the reference)         | Referenced column      | Cardinality / note | Type        |
@@ -91,11 +91,11 @@ stateDiagram-v2
 
 ### Check constraints
 
-| Rule                                                          | Purpose                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------- |
-| `beverage_type <> 'TEA' OR duration_minutes = 21`             | tea always brews for 21 minutes                               |
-| `ready_at > started_at`                                       | ready time is in the future                                   |
-| `deleted_by_user_profile_id IS NULL OR deleted_at IS NOT NULL`| a deleter can only be recorded when `deleted_at` is set; system auto-expiry leaves `deleted_by_user_profile_id` `NULL` |
+| Rule                                                           | Purpose                                                                                                                |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `beverage_type <> 'TEA' OR duration_minutes = 21`              | tea always brews for 21 minutes                                                                                        |
+| `ready_at > started_at`                                        | ready time is in the future                                                                                            |
+| `deleted_by_user_profile_id IS NULL OR deleted_at IS NOT NULL` | a deleter can only be recorded when `deleted_at` is set; system auto-expiry leaves `deleted_by_user_profile_id` `NULL` |
 
 ### Indexes
 
@@ -105,7 +105,7 @@ stateDiagram-v2
 
 ### Triggers
 
-| Trigger                           | When                 | Effect                                                                               |
-| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------ |
-| `tea_cafe_brew_immutable_delete`  | `BEFORE DELETE`, row | raises `tea cafe brew history is immutable; use soft delete`                         |
-| `tea_cafe_brew_guard_update`      | `BEFORE UPDATE`, row | allows only one-way `deleted_at IS NULL → NOT NULL`; all other columns stay immutable |
+| Trigger                          | When                 | Effect                                                                                |
+| -------------------------------- | -------------------- | ------------------------------------------------------------------------------------- |
+| `tea_cafe_brew_immutable_delete` | `BEFORE DELETE`, row | raises `tea cafe brew history is immutable; use soft delete`                          |
+| `tea_cafe_brew_guard_update`     | `BEFORE UPDATE`, row | allows only one-way `deleted_at IS NULL → NOT NULL`; all other columns stay immutable |

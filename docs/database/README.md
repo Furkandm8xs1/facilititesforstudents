@@ -7,8 +7,8 @@ its own schema. The schema is defined only by the ordered migrations in
 
 ## Documents
 
-| File                                             | Schema            | Tables                                                                             |
-| ------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------- |
+| File                                             | Schema     | Tables                                                                             |
+| ------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------- |
 | [`01-core.md`](./01-core.md)                     | `core`     | `user_profile`, `service_unit`                                                     |
 | [`02-wallet.md`](./02-wallet.md)                 | `wallet`   | `account`, `ledger_entry`                                                          |
 | [`03-canteen.md`](./03-canteen.md)               | `canteen`  | `store`, `product`, `product_event`, `customer_order`, `order_item`, `order_event` |
@@ -58,14 +58,14 @@ erDiagram
 
 ### Layers
 
-| Layer               | Tables                                              | Responsibility                       |
-| ------------------- | --------------------------------------------------- | ------------------------------------ |
-| **Identity**        | `core.user_profile`                                 | who a person is (roles live in Zitadel) |
-| **Organisation**    | `core.service_unit`                                 | which services exist                 |
-| **Money**           | `wallet.account`, `wallet.ledger_entry`             | balances and an immutable journal    |
-| **Service data**    | `canteen.*`, `tea_cafe.brew`, `laundry.*`           | what each service sells or processes |
-| **Audit / history** | `*_event` tables, `wallet.ledger_entry`             | append-only record of what happened  |
-| **Infrastructure**  | `public.schema_migration`                           | migration bookkeeping                |
+| Layer               | Tables                                    | Responsibility                          |
+| ------------------- | ----------------------------------------- | --------------------------------------- |
+| **Identity**        | `core.user_profile`                       | who a person is (roles live in Zitadel) |
+| **Organisation**    | `core.service_unit`                       | which services exist                    |
+| **Money**           | `wallet.account`, `wallet.ledger_entry`   | balances and an immutable journal       |
+| **Service data**    | `canteen.*`, `tea_cafe.brew`, `laundry.*` | what each service sells or processes    |
+| **Audit / history** | `*_event` tables, `wallet.ledger_entry`   | append-only record of what happened     |
+| **Infrastructure**  | `public.schema_migration`                 | migration bookkeeping                   |
 
 ### Schema dependency direction
 
@@ -91,15 +91,15 @@ database never enforces it; the API does it within one transaction.
 
 ## Terminology
 
-| Term             | Meaning in this documentation                                                          |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| **Entity**       | A table describing a real-world thing with its own identity (user, product…).          |
-| **Association**  | A bridge table that resolves a many-to-many (`order_item`).                             |
-| **Event**        | An append-only table describing something that happened (`*_event`, ledger).           |
-| **Attribute**    | A column of a table.                                                                   |
-| **PK / FK / UK** | Primary key / foreign key / unique key.                                                |
-| **Minor units**  | Money in kuruş (1 TRY = 100); columns end in `_minor`.                                 |
-| **Snapshot**     | A copy of a value taken when a record is created (e.g. price on an order line).        |
+| Term             | Meaning in this documentation                                                   |
+| ---------------- | ------------------------------------------------------------------------------- |
+| **Entity**       | A table describing a real-world thing with its own identity (user, product…).   |
+| **Association**  | A bridge table that resolves a many-to-many (`order_item`).                     |
+| **Event**        | An append-only table describing something that happened (`*_event`, ledger).    |
+| **Attribute**    | A column of a table.                                                            |
+| **PK / FK / UK** | Primary key / foreign key / unique key.                                         |
+| **Minor units**  | Money in kuruş (1 TRY = 100); columns end in `_minor`.                          |
+| **Snapshot**     | A copy of a value taken when a record is created (e.g. price on an order line). |
 
 ## How to read the relationship notation
 

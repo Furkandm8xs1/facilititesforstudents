@@ -97,20 +97,20 @@ stateDiagram-v2
 
 Application-side profile of a person who signs in through Zitadel.
 
-| Column         | Type          | Null | Default             | Constraints / notes                                               |
-| -------------- | ------------- | ---- | ------------------- | ----------------------------------------------------------------- |
-| `id`           | `uuid`        | no   | `gen_random_uuid()` | **PK**                                                            |
-| `auth_subject` | `text`        | no   |                     | `UNIQUE`; OIDC `sub` claim (Zitadel user ID)                      |
-| `email`        | `text`        | yes  |                     | `UNIQUE` on `lower(email)` when present                           |
-| `phone_e164`   | `text`        | no   |                     | `UNIQUE`; must match `^\+[1-9][0-9]{7,14}$` (E.164)               |
-| `first_name`   | `text`        | no   |                     | must not be blank                                                 |
-| `last_name`    | `text`        | no   |                     | must not be blank                                                 |
-| `student_code` | `integer`     | yes  |                     | 1–170; partial `UNIQUE` while `status <> 'DEPARTED'`              |
-| `entry_year`   | `smallint`    | yes  |                     | 2000–2100                                                         |
-| `student_id`   | `text`        | yes  |                     | 3–16 chars after trim; globally `UNIQUE` when present             |
-| `status`       | `text`        | no   | `'ACTIVE'`          | `ACTIVE`, `SUSPENDED`, `DEPARTED`                                 |
-| `created_at`   | `timestamptz` | no   | `now()`             |                                                                   |
-| `updated_at`   | `timestamptz` | no   | `now()`             |                                                                   |
+| Column         | Type          | Null | Default             | Constraints / notes                                   |
+| -------------- | ------------- | ---- | ------------------- | ----------------------------------------------------- |
+| `id`           | `uuid`        | no   | `gen_random_uuid()` | **PK**                                                |
+| `auth_subject` | `text`        | no   |                     | `UNIQUE`; OIDC `sub` claim (Zitadel user ID)          |
+| `email`        | `text`        | yes  |                     | `UNIQUE` on `lower(email)` when present               |
+| `phone_e164`   | `text`        | no   |                     | `UNIQUE`; must match `^\+[1-9][0-9]{7,14}$` (E.164)   |
+| `first_name`   | `text`        | no   |                     | must not be blank                                     |
+| `last_name`    | `text`        | no   |                     | must not be blank                                     |
+| `student_code` | `integer`     | yes  |                     | 1–170; partial `UNIQUE` while `status <> 'DEPARTED'`  |
+| `entry_year`   | `smallint`    | yes  |                     | 2000–2100                                             |
+| `student_id`   | `text`        | yes  |                     | 3–16 chars after trim; globally `UNIQUE` when present |
+| `status`       | `text`        | no   | `'ACTIVE'`          | `ACTIVE`, `SUSPENDED`, `DEPARTED`                     |
+| `created_at`   | `timestamptz` | no   | `now()`             |                                                       |
+| `updated_at`   | `timestamptz` | no   | `now()`             |                                                       |
 
 **Indexes**
 
